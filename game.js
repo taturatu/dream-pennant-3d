@@ -403,6 +403,7 @@ function loadFrom(useBak){
     if(!(S.gameNo>=1)||!isFinite(S.gameNo))S.gameNo=1;if(!(S.year>=1)||!isFinite(S.year))S.year=1;
     S.stadiumLv=clamp(Math.round(S.stadiumLv)||1,1,10);
     if(!S.stadiumLv)S.stadiumLv=1;if(!S.phase)S.phase='season';if(!S.gameNo)S.gameNo=1;if(!S.year)S.year=1;
+    if(!['season','cs','js','draft','off'].includes(S.phase))S.phase='season';if(S.rival!=null&&typeof S.rival!=='string')S.rival=null; // フェーズが想定外の文字列だと各画面の分岐が総崩れになるため正規化する。宿敵名も文字列でなければ捨てる
     if(!Array.isArray(S.news))S.news=['球団創設！ ドリームスターズの長い物語が始まる。'];
     if(!Array.isArray(S.hof))S.hof=[];
     S.hof=S.hof.filter(h=>h&&typeof h==='object'&&typeof h.name==='string'); // 殿堂の要素も検証する（null要素があると記録パネルの h.name で落ちていた）
@@ -1044,7 +1045,7 @@ function nextMatchLabel(){
 function refreshHUD(){
   ensureMissions(); // 日付跨ぎ直後の試合完了でも当日のミッションに進捗が入る（H2：従来は起動時・試合開始時しか更新されなかった）
   $('hud-coins').textContent=fmt(S.coins);$('hud-tp').textContent=fmt(S.tp);$('hud-fans').textContent=fmt(S.fans);
-  $('hud-season').textContent=S.year+'年目　'+(S.phase==='season'?('シーズン第'+S.gameNo+'戦 / 24'):S.phase==='cs'?'クライマックス':S.phase==='js'?'日本シリーズ':S.phase==='draft'?'ドラフト会議':'オフシーズン')+'　順位:'+myRank()+'位';
+  $('hud-season').textContent=S.year+'年目　'+(S.phase==='season'?('シーズン第'+S.gameNo+'戦 / 24'):S.phase==='cs'?'クライマックス':S.phase==='js'?'日本シリーズ':S.phase==='draft'?'ドラフト会議':'オフシーズン')+((S.standings&&S.standings.some(t=>(t.w+t.l+t.d)>0))?'　順位:'+myRank()+'位':'　順位:開幕前'); // 全チーム0試合の開幕前は順位が無意味（並び順で1位に見えた）ため「開幕前」と出す
   $('hud-team').textContent='⚾ ドリームスターズ（'+S.year+'年目）';
   $('home-record-line').textContent='通算 '+S.career.wins+'勝'+S.career.losses+'敗 / リーグ優勝 '+S.career.titles+'回 / 日本一 '+S.career.japan+'回 / 球場Lv'+S.stadiumLv+' '+STADIUM_NAMES[S.stadiumLv-1]+' / 殿堂 '+S.hof.length+'人';
   const stadSub=$('stadium-sub');if(stadSub)stadSub.textContent='Lv'+S.stadiumLv+' '+STADIUM_NAMES[S.stadiumLv-1];
@@ -1056,7 +1057,7 @@ function refreshHUD(){
   if(S.missions&&S.missions.list){
     const claimable=S.missions.list.filter(m=>!m.claimed&&m.prog>=m.target).length;
     const done=S.missions.list.filter(m=>m.claimed).length;
-    const ms=$('missions-sub');if(ms)ms.textContent='毎日3つ（'+done+'/3受取済'+(claimable?'・🎁'+claimable+'件受取可！':'')+'）';
+    const ms=$('missions-sub');if(ms)ms.textContent='毎日'+S.missions.list.length+'つ（'+done+'/'+S.missions.list.length+'受取済'+(claimable?'・🎁'+claimable+'件受取可！':'')+'）'; // 総数は固定の「3」でなく実際のミッション数に連動させる
     if(claimable)$('home-news').innerHTML+='<br>🎯 受け取れるミッション報酬が'+claimable+'件あるよ！';
   }
 }
@@ -1068,7 +1069,8 @@ function showHome(){
   const hn=$('home-next'); // ホームの次戦プレビュー帯（シーズンパネルを開かなくても相手と先発が分かるように）
   if(hn){try{
     if(S.phase==='season'){const oi=nextOppInfo();const od=oi.oppDef;const opp=oi.opp;const ms=myStarter();
-      hn.innerHTML='🔍 次戦プレビュー：<b>'+esc(od.name)+'</b>（総合力 '+opp.str+'） 先発 '+esc(opp.pitcher.name)+'（球速目安 約'+Math.round(118+opp.pitcher.vel*0.42)+'km/h） ｜ 自軍先発予定 '+(ms?('<b>'+esc(ms.name)+'</b>（投手総合'+pitOverall(ms)+'）'):'未定')+(S.streak&&S.streak.n>=2?(' ｜ '+(S.streak.t==='W'?'🔥 '+S.streak.n+'連勝中！':'❄ '+S.streak.n+'連敗中…次で止めよう')):'');}
+      const oRkTxt=(()=>{if(!S.standings||!S.standings.some(t=>(t.w+t.l+t.d)>0))return '';const s2=S.standings.map(t=>({n:t.name,r:t.w+t.l?t.w/(t.w+t.l):0,w:t.w})).sort((a,b)=>b.r-a.r||b.w-a.w);const ix=s2.findIndex(x=>x.n===od.name);return ix>=0?'・現在'+(ix+1)+'位':'';})(); // ホーム帯でも相手の現在順位を出す（シーズンパネルと揃える。開幕前は順位が無意味なので出さない）
+      hn.innerHTML='🔍 次戦プレビュー：<b>'+esc(od.name)+'</b>（総合力 '+opp.str+oRkTxt+'） 先発 '+esc(opp.pitcher.name)+'（球速目安 約'+Math.round(118+opp.pitcher.vel*0.42)+'km/h） ｜ 自軍先発予定 '+(ms?('<b>'+esc(ms.name)+'</b>（投手総合'+pitOverall(ms)+'）'):'未定')+(S.streak&&S.streak.n>=2?(' ｜ '+(S.streak.t==='W'?'🔥 '+S.streak.n+'連勝中！':'❄ '+S.streak.n+'連敗中…次で止めよう')):'');}
     else if(S.phase==='cs'||S.phase==='js'){const oi=nextOppInfo();const od=oi.oppDef;const opp=oi.opp;const ms=myStarter();
       hn.innerHTML=(S.phase==='cs'?'🏆 クライマックス・ファイナル':'👑 日本シリーズ')+'：<b>'+esc(od.name)+'</b>（総合力 '+opp.str+'） 先発 '+esc(opp.pitcher.name)+'（球速目安 約'+Math.round(118+opp.pitcher.vel*0.42)+'km/h） ｜ 自軍先発予定 '+(ms?('<b>'+esc(ms.name)+'</b>（投手総合'+pitOverall(ms)+'）'):'未定');} // 短期決戦でも実際の対戦相手と先発を出す（従来は一般文だけで、誰と当たるかホームでは分からなかった。生成は nextOppInfo のキャッシュで実試合と同一）。選手名は esc する（他画面と揃える）
     else if(S.phase==='draft')hn.innerHTML='🌱 ドラフト会議が待っている。新戦力を迎えよう。';
@@ -1178,7 +1180,7 @@ function renderSeason(){
      const race=S.hrRace.filter(r=>!mineNames.has(r.name)).concat(mineList.map(m=>({name:m.name+'（自軍）',hr:m.ss.hr}))).sort((a,b)=>b.hr-a.hr).slice(0,5);
      if(!race.length||race[0].hr<=0)return '<h3 style="margin-top:10px">⚾ 本塁打王レース</h3><p class="small">まだ今季の本塁打は出ていない。最初の1本を打つのは誰だ？</p>'; // 全員0本の間は架空の順位を並べない
      return '<h3 style="margin-top:10px">⚾ 本塁打王レース</h3>'+race.map((r,i)=>'<div class="card"><span class="pos-chip p'+(i+1)+'">'+(i+1)+'</span> '+esc(r.name)+' — <b>'+r.hr+'本</b></div>').join('');})()+ // レース名（自軍選手名を含む）も esc する（記録パネルと揃える）
-   (()=>{if(S.phase!=='season')return '';const oi=nextOppInfo();const od=oi.oppDef;const opp=oi.opp;const tp=opp.pitcher;const ms=myStarter();const oIdx=sorted.findIndex(x=>x.t.name===od.name);return '<div class="card" style="margin-top:10px">🔍 次戦プレビュー<br>相手：<b>'+esc(od.name)+'</b>（総合力 '+opp.str+(oIdx>=0?'・現在'+(oIdx+1)+'位':'')+'）<br>相手先発：<b>'+esc(tp.name)+'</b>（球速目安 約'+Math.round(118+tp.vel*0.42)+'km/h）<br>自軍先発予定：<b>'+(ms?esc(ms.name):'未定')+'</b>'+(ms?'（投手総合'+pitOverall(ms)+'）':'')+'<br><span class="small">※プレビューと実際の試合は同じ相手チーム（生成は次の1試合分を固定）</span></div>';})()+ // プレビューは実試合と同一のキャッシュ済みチームを使う（A9改：生成し直すと控えのランダム補充で数字が毎回変わった）。自軍先発予定（N4）と相手の現在順位（N66）も出す。選手名は esc する（他画面と揃える）
+   (()=>{if(S.phase!=='season')return '';const oi=nextOppInfo();const od=oi.oppDef;const opp=oi.opp;const tp=opp.pitcher;const ms=myStarter();const oIdx=sorted.findIndex(x=>x.t.name===od.name);return '<div class="card" style="margin-top:10px">🔍 次戦プレビュー<br>相手：<b>'+esc(od.name)+'</b>（総合力 '+opp.str+(oIdx>=0&&!noGames?'・現在'+(oIdx+1)+'位':'')+'）<br>相手先発：<b>'+esc(tp.name)+'</b>（球速目安 約'+Math.round(118+tp.vel*0.42)+'km/h）<br>自軍先発予定：<b>'+(ms?esc(ms.name):'未定')+'</b>'+(ms?'（投手総合'+pitOverall(ms)+'）':'')+'<br><span class="small">※プレビューと実際の試合は同じ相手チーム（生成は次の1試合分を固定）</span></div>';})()+ // プレビューは実試合と同一のキャッシュ済みチームを使う（A9改：生成し直すと控えのランダム補充で数字が毎回変わった）。自軍先発予定（N4）と相手の現在順位（N66）も出す。選手名は esc する（他画面と揃える）
    '<p class="small" style="margin-top:8px">次の試合：<b>'+esc(nextMatchLabel())+'</b>'+(S.streak&&S.streak.n>=2?'<br>'+(S.streak.t==='W'?'🔥 現在 '+S.streak.n+'連勝中！':'❄ 現在 '+S.streak.n+'連敗中…次で止めよう'):'')+'<br>3位以内でクライマックス進出、優勝で日本シリーズへ。シーズンは一生エンドレスに続く。選手は歳を取り、引退し、新人が入る。</p>'+
    '<div class="flexrow"><button class="btn gold" onclick="closePanel();if(S.phase===\'draft\')openDraft();else startMatch();">'+(S.phase==='draft'?'🌱 ドラフト会議へ':S.phase==='off'?'📅 シーズン終了処理へ':'⚾ 次の試合へ')+'</button></div>'); // ボタン文言もフェーズに連動（H12）
 }
@@ -1679,7 +1681,7 @@ function startMatch(){
   const restNote=M.restFatigue?'<br>💤 先発は中'+(restGap-1)+'日で休養不足（疲労が早めに来る）':(M.starter.lastPitGame?' <span class="small">（先発の前回登板：第'+M.starter.lastPitGame+'戦）</span>':'');
   const lineupHtml='<div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 14px;text-align:left;margin-top:8px;font-size:13px;line-height:1.5"><div><b>📋 自軍スタメン（守備）</b><br>'+M.lineup.map((p,i)=>(i+1)+'番 '+esc(p.name)+'（'+(M.fieldAssign[p.id]||p.pos)+'）').join('<br>')+'</div><div><b>相手打線</b><br>'+M.opp.batters.map((p,i)=>(i+1)+'番 '+esc(p.name)+'（'+(M.opp.fieldAssign[p.id]||p.pos)+'）').join('<br>')+'</div></div>'; // 両軍のスタメンと守備位置を試合前に確認できる（N36/N37）。2列でモーダルの縦を圧迫しない。選手名は esc する（他画面と揃える）
   const defNote=M.defMismatch?'<br>🧤 守備は本職外 '+M.defMismatch+' 人（守備がやや不安定）':'<br>🧤 守備は全員本職で鉄壁！';
-  modal('⚾ 試合開始：'+label,'<div class="center">対戦相手：<b>'+esc(M.opp.name)+'</b>（総合力 '+M.opp.str+'）<br>先発投手：<b>'+esc(M.starter.name)+'</b>（投手総合'+pitOverall(M.starter)+(M.starter.kind==='B'?'・打撃総合'+overall(M.starter):'')+'）<br>相手先発：<b>'+esc(M.opp.pitcher.name)+'</b>（球速目安 約'+Math.round(118+M.opp.pitcher.vel*0.42)+'km/h'+(M.opp.pitcher.skill?'・特技：'+M.opp.pitcher.skill:'')+'）<br>自軍先発の持ち球：'+myPitches().map(x=>x.label).join('・')+'<br>相手先発の持ち球：'+pitchPoolFor(M.opp.pitcher).map(x=>x.label).join('・')+'<br>相手打線の軸：'+M.opp.batters.slice().sort((a,b)=>(b.meet+b.pow)-(a.meet+a.pow)).slice(0,3).map(b=>esc(b.name)+'（ミート'+b.meet+'・パワー'+b.pow+'）').join('、')+((S.rival&&M.opp.pitcher&&M.opp.pitcher.name===S.rival)?'<br>🔥 相手先発は宿敵 '+esc(S.rival)+'！ 勝てばボーナス+100':'')+forcedNote+defNote+restNote+lineupHtml+'<br><br>何回制で戦う？（長いほど報酬UP）<br><span class="small">OKを押すと6回制で始まる</span></div>',
+  modal('⚾ 試合開始：'+label,'<div class="center">対戦相手：<b>'+esc(M.opp.name)+'</b>（総合力 '+M.opp.str+'）<br>先発投手：<b>'+esc(M.starter.name)+'</b>（投手総合'+pitOverall(M.starter)+(M.starter.kind==='B'?'・打撃総合'+overall(M.starter):'')+'）<br>相手先発：<b>'+esc(M.opp.pitcher.name)+'</b>（球速目安 約'+Math.round(118+M.opp.pitcher.vel*0.42)+'km/h'+(M.opp.pitcher.skill?'・特技：'+esc(M.opp.pitcher.skill):'')+'）<br>自軍先発の持ち球：'+myPitches().map(x=>x.label).join('・')+'<br>相手先発の持ち球：'+pitchPoolFor(M.opp.pitcher).map(x=>x.label).join('・')+'<br>相手打線の軸：'+M.opp.batters.slice().sort((a,b)=>(b.meet+b.pow)-(a.meet+a.pow)).slice(0,3).map(b=>esc(b.name)+'（ミート'+b.meet+'・パワー'+b.pow+'）').join('、')+((S.rival&&M.opp.pitcher&&M.opp.pitcher.name===S.rival)?'<br>🔥 相手先発は宿敵 '+esc(S.rival)+'！ 勝てばボーナス+100':'')+forcedNote+defNote+restNote+lineupHtml+'<br><br>何回制で戦う？（長いほど報酬UP）<br><span class="small">OKを押すと6回制で始まる</span></div>',
    ()=>{if(M&&!M.begun)beginMatch(6);});
   modalBackSafe=true; // 戻る操作では試合を始めない（A12）
   $('modal-body').innerHTML+='<div class="flexrow" style="justify-content:center;margin-top:6px"><button class="btn" onclick="beginMatch(3)">3回（サクッと）</button><button class="btn gold" onclick="beginMatch(6)">6回（おすすめ）</button><button class="btn" onclick="beginMatch(9)">9回（本格派）</button><button class="btn sub" onclick="cancelMatchStart()">やめる</button></div>';
@@ -2888,7 +2890,7 @@ let draftList=[];
 function openDraft(){
   // 候補は年ごとに1回だけ生成してセーブへ固定する（A4：パネルを開き直しても引き直せない）
   if(Array.isArray(S.draftList)&&S.draftList.length===3)draftList=S.draftList;
-  else{const draftScale=Math.min(S.year*0.3,12);draftList=[genPlayer('B',Math.random()<0.5?'SR':'R',draftScale),genPlayer('P',Math.random()<0.5?'SR':'R',draftScale),genPlayer(Math.random()<0.5?'B':'P','R',draftScale)];S.draftList=draftList;save();} // 年次スケールに上限を付ける（スカウト側の scoutBonus と揃え、後年に候補が過大に強くなるのを防ぐ）
+  else{const draftScale=Math.min(S.year*0.3,12);draftList=[genPlayer('B',Math.random()<0.5?'SR':'R',draftScale),genPlayer('P',Math.random()<0.5?'SR':'R',draftScale),genPlayer(Math.random()<0.5?'B':'P','R',draftScale)];draftList.forEach(p=>{p.age=ri(18,24);});S.draftList=draftList;save();} // ドラフト候補は若手（18〜24歳）にする（従来は通常生成の18〜32歳のままで、30歳の「ドラフト候補」が出ていた） // 年次スケールに上限を付ける（スカウト側の scoutBonus と揃え、後年に候補が過大に強くなるのを防ぐ）
   openPanel('🌱 '+S.year+'年目 ドラフト会議（1人選べる）',
    '<p>今年の目玉候補たち。選ばなかった選手は他球団へ…（候補はこの年の間は変わらない）</p>'+draftList.map((p,i)=>playerCard(p,' <button class="btn gold mini" onclick="chooseDraft('+i+')">この選手を指名</button>')).join(''));
   $('screen-home').classList.remove('hidden');
