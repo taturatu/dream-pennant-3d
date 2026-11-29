@@ -358,7 +358,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
   #sb-lines{font-size:9.5px}
   #batter-card{bottom:226px}
   #screen-game:has(#pitch-controls:not(.hidden)) #batter-card{bottom:216px}
-  #screen-game:has(#pitch-controls:not(.hidden)):has(#aim-zone:not(.hidden)) #batter-card{bottom:376px}
+  #screen-game:has(#pitch-controls:not(.hidden)):has(#aim-zone:not(.hidden)) #batter-card{bottom:440px} /* 縦持ちでは球種ボタン帯の上端(下から約412px)にカード下端が56px被っていたため、カードを帯より上へ逃がす */
   #screen-game:has(#cursor-zone:not(.hidden)) #commentary,
   #screen-game:has(#cursor-zone:not(.hidden)) #pitch-info{visibility:hidden} /* 投球中は実況と投球情報を消してカーソルゾーンの場所を空ける（縦持ちの段積み対策。投球情報は配球履歴・疲労警告が付くと5行まで伸び、3行前提で置いたカーソルゾーンと再び重なった） */
   #screen-game:has(#pitch-controls:not(.hidden)):has(#aim-zone:not(.hidden)) #commentary,
