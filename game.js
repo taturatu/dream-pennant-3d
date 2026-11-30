@@ -422,9 +422,11 @@ function loadFrom(useBak){
     // 写真キーの id 化（D5）：在籍選手の名前キー写真を id キーへ移し、名前キーは殿堂表示用に残さない（同名新人への引き継ぎ防止）
     S.players.forEach(p=>{if(p.id!=null&&S.photos[p.name]&&!S.photos['id'+p.id]&&!(S.hof||[]).some(h=>h.name===p.name)){S.photos['id'+p.id]=S.photos[p.name];delete S.photos[p.name];}}); // 殿堂入り選手と同名の現役選手がいる場合、殿堂表示用の名前キー写真は移さない（移すと殿堂の顔が消え、無関係な現役選手が引退選手の写真を引き継いだ）
     if(!S.settings||typeof S.settings!=='object'||Array.isArray(S.settings))S.settings={se:1,crowd:1,mute:false};if(!(S.scoutPity>=0)||!isFinite(S.scoutPity))S.scoutPity=0; // scoutPity も数値修復する（文字列だと天井カウントが文字列連結で壊れた）。settings の型も検証する（文字列だと S.settings.se=1 の代入が例外になっていた）
+    S.players.forEach(p=>{if(p&&typeof p==='object')p.retired=false;});(S.draftList||[]).forEach(p=>{if(p&&typeof p==='object')p.retired=false;});
     if(S.streak!=null&&(!S.streak||typeof S.streak!=='object'||!['W','L'].includes(S.streak.t)||!(S.streak.n>=1)||!isFinite(S.streak.n)))S.streak=null; // 連勝/連敗の形が壊れている旧セーブは捨てる（残すと試合終了時の n+1 が NaN 化して二度と直らなかった）
     if(S.nextOpp!=null){const no=S.nextOpp;if(no&&typeof no==='object'&&typeof no.key==='string'&&no.opp&&typeof no.opp==='object'&&Array.isArray(no.opp.batters)&&no.opp.pitcher&&typeof no.opp.pitcher==='object')_nextOppCache=no;else S.nextOpp=null;} // 次戦相手の生成済みキャッシュを復元する（形が壊れていたら捨てて再生成に任せる）
     if(!(S.settings.se>=0&&S.settings.se<=1))S.settings.se=1;if(!(S.settings.crowd>=0&&S.settings.crowd<=1))S.settings.crowd=1;
+    if(!(S.settings.speed>=1&&S.settings.speed<=3)||!isFinite(S.settings.speed))S.settings.speed=1;else S.settings.speed=Math.round(S.settings.speed);S.settings.mute=!!S.settings.mute;
     if(!S.v2){ // v2移行：順位表のチーム名を実在チームへ差し替え（勝敗は引き継ぐ）
       if(S.standings)CPU_TEAMS.forEach((t,i)=>{if(S.standings[i+1])S.standings[i+1].name=t.name;});
       S.v2=1;setTimeout(()=>save(),500);
@@ -459,7 +461,8 @@ function sfx(n){
 /* --- Androidネイティブ連携（アプリならでは） --- */
 function vib(pat){try{if(window.NativeApp&&NativeApp.vibrate)NativeApp.vibrate(pat);else if(navigator.vibrate)navigator.vibrate(pat.split(',').map(Number));}catch(e){}}
 function nativeShare(text){try{if(window.NativeApp&&NativeApp.share){NativeApp.share(text);return;}}catch(e){}
-  if(navigator.clipboard)navigator.clipboard.writeText(text).then(()=>toast('結果をコピーした！'));}
+  if(navigator.clipboard)navigator.clipboard.writeText(text).then(()=>toast('結果をコピーした！')).catch(()=>{modal('📤 結果を共有','<div class="center">コピーできなかったので全文を表示するね。<br><textarea readonly rows="5" style="width:100%;margin-top:6px">'+text.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</textarea></div>',null,'閉じる');});
+  else modal('📤 結果を共有','<div class="center">この環境ではコピーできないので全文を表示するね。<br><textarea readonly rows="5" style="width:100%;margin-top:6px">'+text.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</textarea></div>',null,'閉じる');}
 window.onNativeBack=function(){ // 本体の戻るボタン：前面（モーダル z80）→パネル（z50）→ゲーム画面の順に閉じる（従来は逆順で、確認モーダルの裏のパネルが先に消えてモーダルが宙に残った）
   if(!$('modal').classList.contains('hidden')){
     if(modalBackSafe){$('modal').classList.add('hidden');modalCb=null;modalBackSafe=false;if(typeof cancelMatchStart==='function')cancelMatchStart(true);return true;} // 開始モーダルは「やめる」と同じ扱い（意図せず試合を始めない）
@@ -493,9 +496,9 @@ const MISSION_POOL=[
 function ensureMissions(){
   const tk=todayKey();
   if(!S.missions||S.missions.date!==tk){
-    const seed=[...tk].reduce((a,c)=>a+c.charCodeAt(0),0);
+    let seed=0;for(const c of tk)seed=(seed*31+c.charCodeAt(0))>>>0;
     const pool=MISSION_POOL.slice();const list=[];
-    for(let i=0;i<3;i++){list.push(Object.assign({},pool[(seed+i*3)%pool.length],{prog:0,claimed:false}));}
+    const off=seed%pool.length,step=[1,3,5,7][(seed>>3)%4];for(let i=0;i<3;i++){list.push(Object.assign({},pool[(off+i*step)%pool.length],{prog:0,claimed:false}));}
     S.missions={date:tk,list};save();
   }
 }
@@ -1540,13 +1543,14 @@ function exportSave(){ // セーブの書き出し（H17：端末交換で一生
   else showInModal();
 }
 function importSave(){ // セーブの復元（H17）。貼り付けもゲーム内モーダルのテキスト欄で行う（prompt廃止）
-  modal('📥 セーブの復元','<div class="center">バックアップしたセーブデータを貼り付けてね。<br>今のセーブは上書きされる。<br><textarea id="import-text" rows="6" style="width:100%;margin-top:6px" placeholder="ここに貼り付け"></textarea><br><button class="btn gold" onclick="doImportSave()">この内容で復元する</button></div>',null,'やめておく');
+  modal('📥 セーブの復元','<div class="center">バックアップしたセーブデータを貼り付けてね。<br>今のセーブは上書きされる（直前のセーブはバックアップに残るよ）。<br><textarea id="import-text" rows="6" style="width:100%;margin-top:6px" placeholder="ここに貼り付け"></textarea><br><button class="btn gold" onclick="doImportSave()">この内容で復元する</button></div>',null,'やめておく');
 }
 function doImportSave(){ // 復元の実行：形式を厳しめに検証してから上書きする（選手が文字列等の壊れたデータでも、復元後に起動で落ちないように）
   const el=$('import-text');const raw=el?el.value.trim():'';if(!raw){toast('データが貼られていない');return;}
   try{const d=JSON.parse(raw);
     if(!d||typeof d!=='object'||!Array.isArray(d.players)||!d.players.length||!d.players.every(p=>p&&typeof p==='object'&&typeof p.name==='string'))throw new Error('bad');
     if(typeof d.coins!=='number'||typeof d.tp!=='number'||!isFinite(d.coins)||!isFinite(d.tp)||(d.year!=null&&(typeof d.year!=='number'||!isFinite(d.year)))||(d.gameNo!=null&&(typeof d.gameNo!=='number'||!isFinite(d.gameNo))))throw new Error('bad'); // 数値文字列も弾く（isFinite だけだと素通りし、復元後にコイン加算が文字列連結で壊れた）
+    try{const prevImp=localStorage.getItem(SAVE_KEY);if(prevImp&&prevImp!==raw&&prevImp.length<5500000)localStorage.setItem(SAVE_KEY+'_bak',prevImp);}catch(_){}
     localStorage.setItem(SAVE_KEY,raw);toast('📥 セーブを復元した！ 再読み込みする');setTimeout(()=>location.reload(),600);}
   catch(e){toast('⚠ そのデータは読み込めなかった（形式が違うか、壊れているかも）');}
 }
@@ -2119,7 +2123,7 @@ function startPitch(){
   M.busy=true;M.swungEarly=false;M._stealLock=false; // 新しい1球が始まったら盗塁ロックを解除する（盗塁は1球に1回まで）
   // 相手の継投（E13）：疲労限界を超えたら控え投手へ交代する（従来は相手先発が何球でも投げ続けた）
   if(!M.opp._relieved&&M.opp.reliever&&(M.oppPitches||0)>fatigueAt(M.opp.pitcher)+30){
-    M.opp.pitcher=M.opp.reliever;M.opp._relieved=true;M.oppPitches=0;M._prevCpuPitch=null;
+    M.opp.pitcher=M.opp.reliever;M.opp._relieved=true;M.oppPitches=0;M._prevCpuPitch=null;M.pitchLog=[];
     refreshPitcherMesh(); // 3Dの投手メッシュもその場で差し替える（従来は次のイニング交代まで先発の顔・名前のまま投げ続け、実況と食い違っていた）
     say('実況：相手が継投！ マウンドに '+esc(M.opp.pitcher.name)+' が上がる。');toast('🔄 相手が継投：'+M.opp.pitcher.name);
   }
@@ -2608,7 +2612,7 @@ function resolveCpuPitch(quality){
       if(outcome==='HR'){banner('打たれた…ホームラン');sfx('out');}
       else if(outcome==='ERR'){sfx('hit');say('実況：野手が弾いた！ 失策で相手打者が生きる！'); // 失策出塁（自軍側の ERR と同じ扱い：安打にはならず、全走者1つ進塁）
         recCpuPA(cb.id,r=>{r.ab++;});const bE=M.bases;const errRid=bE[2];let rrE=0;if(bE[2])rrE=1;M.bases=[cb.id!=null?cb.id:true,bE[0]||null,bE[1]||null];
-        if(rrE){const wasCE=M.score.cpu>M.score.me;M.score.cpu++;if(!wasCE&&M.score.cpu>M.score.me&&M.starter)M._cpuLeadPid=M.starter.id;M.teamEr=(M.teamEr||0)+1;if(M.lines)M.lines.cpu[M.inning-1]=(M.lines.cpu[M.inning-1]||0)+1;sayAdd('失策の間に相手に1点… スコア '+M.score.cpu+' - '+M.score.me);}
+        if(rrE){inheritedRunnerOut(errRid);const wasCE=M.score.cpu>M.score.me;M.score.cpu++;if(!wasCE&&M.score.cpu>M.score.me&&M.starter)M._cpuLeadPid=M.starter.id;M.teamEr=(M.teamEr||0)+1;if(M.lines)M.lines.cpu[M.inning-1]=(M.lines.cpu[M.inning-1]||0)+1;sayAdd('失策の間に相手に1点… スコア '+M.score.cpu+' - '+M.score.me);}
         updateRunners3D();}
       else if(outcome==='OUT'){sfx('catch');say('実況：打ち取った！ '+esc(cb.name)+'を凡退！');const ob=M.outs;M.outs++;recCpuPA(cb.id,r=>{r.ab++;});outPlayExtras(false,dist>=26,ob);}
       else{sfx('hit');say('実況：打たれた、'+(outcome==='1B'?'ヒット':outcome==='2B'?'ツーベース':'スリーベース')+'。');}
@@ -2647,7 +2651,7 @@ function simOutcomePA(side){
    if(pitX>fatX)adv+=Math.min(0.06,(pitX-fatX)*0.0025);}
   const outP=clamp(0.66-adv,0.56,0.76);
   if(side==='me'){M.oppPitches=(M.oppPitches||0)+ri(3,5);
-    if(!M.opp._relieved&&M.opp.reliever&&(M.oppPitches||0)>fatigueAt(M.opp.pitcher)+30){M.opp.pitcher=M.opp.reliever;M.opp._relieved=true;M.oppPitches=0;M._prevCpuPitch=null;say('実況：相手が継投。'+esc(M.opp.reliever.name)+' が登板。');}} // シミュ中も相手が継投する（手動の startPitch と同じ条件・_relieved フラグ共有。従来は sim 経路では一生起きなかった）
+    if(!M.opp._relieved&&M.opp.reliever&&(M.oppPitches||0)>fatigueAt(M.opp.pitcher)+30){M.opp.pitcher=M.opp.reliever;M.opp._relieved=true;M.oppPitches=0;M._prevCpuPitch=null;M.pitchLog=[];say('実況：相手が継投。'+esc(M.opp.reliever.name)+' が登板。');}} // シミュ中も相手が継投する（手動の startPitch と同じ条件・_relieved フラグ共有。従来は sim 経路では一生起きなかった）
   else {M.myPitches=(M.myPitches||0)+ri(3,5); // シミュでも球数を進め、疲労が手動再開時に残る（E8）
     if((M.relieved||0)<2&&M.myPitches>fatigueAt(M.starter)+30){const usedS=new Set([M.starter.id].concat(M._usedPitchers||[]));const candS=starterPool().filter(pl=>!(pl.inj>0)&&!usedS.has(pl.id)).sort((a,b)=>pitOverall(b)-pitOverall(a))[0];
       if(candS){say('実況：継投。'+esc(candS.name)+' がマウンドへ。');flushPitcherStats();M._usedPitchers=(M._usedPitchers||[]).concat([M.starter.id]);M.starter=candS;M.myPitches=0;M.restFatigue=0;M._prevMyPitch=null;M.relieved=(M.relieved||0)+1;}}} // シミュでも自軍が継投する（相手側は sim でも継投していたのに、自軍は先発が常に完投扱いで控え投手が育たなかった。上限2回・精算は手動 reliefPitch と同じ経路）
@@ -2668,7 +2672,7 @@ function simOutcomePA(side){
     else applyOutcomeSim('me',outcome);
     if(outcome==='K'||outcome==='OUT'){/* outs already? applyOutcomeSim handles hits only */}
   }else{
-    if(outcome==='ERR'){recCpuPA(btX.id,r=>{r.ab++;});const bE=M.bases;const rrE=bE[2]?1:0;M.bases=[btX.id!=null?btX.id:true,bE[0]||null,bE[1]||null];if(rrE){M.teamEr=(M.teamEr||0)+1;const wasC=M.score.cpu>M.score.me;M.score.cpu++;if(!wasC&&M.score.cpu>M.score.me&&M.starter)M._cpuLeadPid=M.starter.id;if(M.lines)M.lines.cpu[M.inning-1]=(M.lines.cpu[M.inning-1]||0)+1;}} // sim の失策（相手打者側）：自責にはしない（手動の ERR と同じく失策の得点は非自責）
+    if(outcome==='ERR'){recCpuPA(btX.id,r=>{r.ab++;});const bE=M.bases;const rrE=bE[2]?1:0;const errRidS=bE[2];M.bases=[btX.id!=null?btX.id:true,bE[0]||null,bE[1]||null];if(rrE){inheritedRunnerOut(errRidS);M.teamEr=(M.teamEr||0)+1;const wasC=M.score.cpu>M.score.me;M.score.cpu++;if(!wasC&&M.score.cpu>M.score.me&&M.starter)M._cpuLeadPid=M.starter.id;if(M.lines)M.lines.cpu[M.inning-1]=(M.lines.cpu[M.inning-1]||0)+1;}} // sim の失策（相手打者側）：自責にはしない（手動の ERR と同じく失策の得点は非自責）
     else if(outcome==='K'){M.pit.k++;M.teamK++;}
     if(outcome==='K'||outcome==='OUT'){M.outs++;recCpuPA(btX.id,r=>{r.ab++;});} // シミュでも相手打者の打数を記録する（手動経路は記録していたのに、シミュ経路だけ当日成績の打数が増えず「今日：0打数」と出ていた）
     else if(outcome!=='ERR')applyOutcomeSim('cpu',outcome);
@@ -2916,6 +2920,8 @@ function chooseDraft(i){
 function bind(){
   $('btn-modal-ok').onclick=closeModal;
   $('btn-help').onclick=()=>{if(M&&!M.finished&&!$('screen-game').classList.contains('hidden')){toast('試合中はヘルプを開けないよ（投球が裏で進んでしまう）');return;}renderHelp();}; // 試合中にパネルを開けると投球が裏で進行して見逃し判定が進むため、試合中は開かない
+  document.addEventListener('keydown',e=>{if(e.key==='Tab'){const cont=(!$('modal').classList.contains('hidden'))?$('modal-box'):((!$('screen-panel').classList.contains('hidden'))?$('screen-panel'):null);if(cont){const f=Array.from(cont.querySelectorAll('button:not([disabled]),textarea,input,select,a[href],[tabindex="0"]')).filter(el=>el.offsetParent!==null||el===document.activeElement);if(f.length){const first=f[0],last=f[f.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}else if(!cont.contains(document.activeElement)){e.preventDefault();first.focus();}}}}});
+  $('modal').addEventListener('click',e=>{if(e.target===$('modal')&&modalBackSafe){$('modal').classList.add('hidden');modalCb=null;modalBackSafe=false;if(typeof cancelMatchStart==='function')cancelMatchStart(true);}});
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&(!$('modal').classList.contains('hidden')||!$('screen-panel').classList.contains('hidden')))window.onNativeBack();}); // Esc でモーダル/パネルを閉じる（本体の戻る操作と同じ順序・扱い）
   $('btn-save').onclick=()=>{save();toast('セーブした！（自動セーブもしてるよ）');};
   $('btn-mute').onclick=()=>{if(!S.settings)S.settings={se:1,crowd:1,mute:false};S.settings.mute=!S.settings.mute;$('btn-mute').textContent=S.settings.mute?'🔇':'🔊';$('btn-mute').setAttribute('aria-pressed',S.settings.mute?'true':'false');if(crowdNodes)crowdNodes.gain.gain.value=0.013*crowdMul();save();toast(S.settings.mute?'ミュートにした':'サウンドON');};

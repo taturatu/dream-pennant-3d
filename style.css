@@ -220,6 +220,7 @@ body:has(#screen-game:not(.hidden)) #toast{top:36%} /* 試合中はトースト�
 @media (max-width:700px){
   #home-title-main{font-size:24px}
   #home-menu{grid-template-columns:repeat(3,1fr)}
+  #btn-missions{grid-column:1/-1}
   #commentary{width:210px;font-size:11px}
   #scoreboard{min-width:238px;font-size:12px}
   #sb-teams{font-size:13px}
