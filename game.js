@@ -409,7 +409,7 @@ function loadFrom(useBak){
     S.hof=S.hof.filter(h=>h&&typeof h==='object'&&typeof h.name==='string'); // 殿堂の要素も検証する（null要素があると記録パネルの h.name で落ちていた）
     if(S.missions&&Array.isArray(S.missions.list)){ // ミッション要素も検証する（壊れた要素1つで missionAdd が例外になり、試合終了処理が結果モーダル前に止まっていた）
       const okM=S.missions.list.every(m=>m&&typeof m==='object'&&typeof m.key==='string'&&typeof m.label==='string'&&(m.target>=1)&&isFinite(m.target));
-      if(!okM)S.missions=null;else S.missions.list.forEach(m=>{if(typeof m.target==='string'&&isFinite(m.target))m.target=Number(m.target);if(typeof m.prog==='string'&&isFinite(m.prog))m.prog=Number(m.prog);if(typeof m.prog!=='number'||!(m.prog>=0)||!isFinite(m.prog))m.prog=0;m.claimed=!!m.claimed;}); // prog/target の数値文字列も数値へ直す（文字列のままだと missionAdd の加算が文字列連結になった）
+      if(!okM)S.missions=null;else S.missions.list.forEach(m=>{if(typeof m.target==='string'&&isFinite(m.target))m.target=Number(m.target);if(typeof m.prog==='string'&&isFinite(m.prog))m.prog=Number(m.prog);if(typeof m.prog!=='number'||!(m.prog>=0)||!isFinite(m.prog))m.prog=0;if(typeof m.reward==='string'&&isFinite(m.reward))m.reward=Number(m.reward);if(typeof m.reward!=='number'||!(m.reward>=0)||!isFinite(m.reward))m.reward=100;m.claimed=!!m.claimed;}); // prog/target の数値文字列も数値へ直す（文字列のままだと missionAdd の加算が文字列連結になった）。reward も同様に正規化する（従来は未検証で、文字列 reward だと受取時に所持コインが文字列連結で壊れた）
     }if(!Array.isArray(S.ach))S.ach=[];if(!Array.isArray(S.champYear))S.champYear=[];
     if(!isFinite(S.lastIdle)||!(S.lastIdle>0))S.lastIdle=Date.now(); // 文字列等の truthy な異常値も直す（従来は ! のみで、非数値だと放置収入が NaN になり受け取りで所持コイン自体が NaN 化していた）
     if(S.draftList!=null&&!Array.isArray(S.draftList))S.draftList=null; // ドラフト候補の固定保存（A4）
@@ -1050,8 +1050,9 @@ function refreshHUD(){
   $('home-record-line').textContent='通算 '+S.career.wins+'勝'+S.career.losses+'敗 / リーグ優勝 '+S.career.titles+'回 / 日本一 '+S.career.japan+'回 / 球場Lv'+S.stadiumLv+' '+STADIUM_NAMES[S.stadiumLv-1]+' / 殿堂 '+S.hof.length+'人';
   const stadSub=$('stadium-sub');if(stadSub)stadSub.textContent='Lv'+S.stadiumLv+' '+STADIUM_NAMES[S.stadiumLv-1];
   $('play-sub').textContent=nextMatchLabel();
-  $('idle-amount').textContent=fmt(idleAmount())+' コイン（毎分'+idleRatePerMin()+'）';
-  const idleBtn=$('btn-idle');if(idleBtn)idleBtn.disabled=idleAmount()<=0; // 貯まっていない時は受け取るボタンを押せない見た目にする
+  const idleCapped=idleAmount()>0&&(Date.now()-S.lastIdle)/60000>=480; // 放置収入は8時間分（480分）が上限で、それ以上は貯まらない
+  $('idle-amount').textContent=fmt(idleAmount())+' コイン（毎分'+idleRatePerMin()+'）'+(idleCapped?' ⏰上限到達！ 受け取ってね':'');
+  const idleBtn=$('btn-idle');if(idleBtn){idleBtn.disabled=idleAmount()<=0;idleBtn.textContent=idleCapped?'受け取る（満タン！）':'受け取る';} // 貯まっていない時は受け取るボタンを押せない見た目にする。上限到達時は「満タン」と出して、それ以上放置しても増えないことが分かるようにする（従来は無言で頭打ちになっていた）
   $('home-news').innerHTML=S.news&&S.news.length?S.news.slice(0,3).map(n=>'📰 '+esc(n)).join('<br>'):'📰'; // ニュースは最新3件まで表示
   // ミッション進捗をホームでも見えるように（受取可能な報酬の見落とし防止）
   if(S.missions&&S.missions.list){
@@ -1422,7 +1423,9 @@ function doScout(){
 function scoutLineExpand(el,pid){ // 10連結果の1行表示をタップでカードに展開する。選手が既に在籍していない場合は落ちずに知らせる
   const p=S.players.find(x=>x.id===pid);
   if(!p){toast('その選手はもう在籍していない');return;}
+  const par=el.parentNode,idx=par?Array.prototype.indexOf.call(par.children,el):-1;
   el.outerHTML=playerCard(p,rosterExtra(p)); // 展開カードも他の結果カードと同じく特訓・戦力外ボタンを付ける（従来は展開した途端にボタンが消える不揃いがあった）
+  if(par&&idx>=0){const card=par.children[idx];if(card){card.setAttribute('tabindex','-1');try{card.focus({preventScroll:true});}catch(e){}}} // 展開でボタン要素が消えるとキーボードのフォーカスが body へ落ちて操作が先頭に戻っていたため、展開後のカードへフォーカスを引き継ぐ
 }
 function doScout10(){
   if(S.coins<2700){toast('コインが足りない！（10連は2700必要）');return;}
@@ -1516,12 +1519,12 @@ function renderMissions(){
   const claimable=S.missions.list.filter(m=>!m.claimed&&m.prog>=m.target).length;
   openPanel('🎯 今日のミッション',h+(claimable>=2?'<div class="flexrow" style="margin:4px 0 8px"><button class="btn gold" onclick="claimAllMissions()">🎁 受取可能な報酬をまとめて受け取る（'+claimable+'件）</button></div>':'')+(S.missions.list.every(m=>m.claimed)?'<p>🎉 今日のミッションは全て完了！ お疲れさま。明日0時に新しいミッションが届くよ。</p>':'')+'<p class="small">ミッションは毎日0時に新しくなる。</p>');
 }
-function claimMission(i){const m=S.missions.list[i];if(!m||m.claimed||m.prog<m.target)return;touch();m.claimed=true;S.coins+=m.reward;sfx('coin');save();renderMissions();refreshHUD();toast('報酬 '+m.reward+'コイン ゲット！');}
+function claimMission(i){const m=S.missions.list[i];if(!m||m.claimed||m.prog<m.target)return;touch();m.claimed=true;const rw=(typeof m.reward==='number'&&isFinite(m.reward)&&m.reward>=0)?m.reward:100;S.coins+=rw;sfx('coin');save();renderMissions();refreshHUD();toast('報酬 '+rw+'コイン ゲット！');} // reward が壊れたまま受取に来ても所持コインを壊さない（load 正規化を通らない復元直後などの経路向けの二重ガード）
 function claimAllMissions(){ // 受取可能なミッション報酬をまとめて受け取る（従来は1件ずつ押すたびに再描画され、複数件あると手間だった）
   if(!S.missions||!Array.isArray(S.missions.list))return;
   const ready=S.missions.list.filter(m=>!m.claimed&&m.prog>=m.target);
   if(!ready.length){toast('受け取れる報酬はまだない');return;}
-  touch();const total=ready.reduce((s,m)=>s+m.reward,0);ready.forEach(m=>{m.claimed=true;});
+  touch();const total=ready.reduce((s,m)=>s+((typeof m.reward==='number'&&isFinite(m.reward)&&m.reward>=0)?m.reward:100),0);ready.forEach(m=>{m.claimed=true;}); // 一括受取の合計も reward の数値ガードを通す（単件受取と揃える）
   S.coins+=total;sfx('coin');save();renderMissions();refreshHUD();toast('🎁 ミッション報酬 '+ready.length+'件 合計 '+total+'コイン ゲット！');
 }
 /* --- ヘルプ --- */
@@ -1715,7 +1718,7 @@ function beginMatch(inn){
 function say(html){const c=$('commentary');c.innerHTML=html;c.scrollTop=c.scrollHeight;} // 実況が溜まったら最新行が見えるよう末尾へ自動スクロール
 function updateSB(){
   if(!M)return;
-  $('sb-teams').innerHTML='<div class="sb-row"><i class="sb-chip cpu"></i><span class="sb-name">'+M.opp.short+'</span><span class="sb-score">'+M.score.cpu+'</span></div><div class="sb-row me-row"><i class="sb-chip me"></i><span class="sb-name">⭐あなた</span><span class="sb-score">'+M.score.me+'</span></div>';
+  $('sb-teams').innerHTML='<div class="sb-row"><i class="sb-chip cpu"></i><span class="sb-name">'+esc(M.opp.short)+'</span><span class="sb-score">'+M.score.cpu+'</span></div><div class="sb-row me-row"><i class="sb-chip me"></i><span class="sb-name">⭐あなた</span><span class="sb-score">'+M.score.me+'</span></div>';
   $('sb-inning').textContent=M.inning+'回'+(M.half==='top'?'表（守備）':'裏（攻撃）');
   $('sb-outs').textContent='アウト '+'●'.repeat(clamp(M.outs||0,0,3))+'○'.repeat(Math.max(0,3-(M.outs||0))); // outsが3超でも repeat(負数) で例外にならないようクランプ（ボール/ストライク側と揃える）
   $('sb-outs').className=M.outs===2?'cnt-o':''; // 2アウト（ツーアウト）時は赤色で警告
@@ -2827,9 +2830,9 @@ function finishMatch(){
   checkAch();save(); // リーグ優勝・日本一・年数到達の加算は上のフェーズ遷移で起きるため、実績判定を加算後にも回す（従来は前の checkAch だけが効き、達成報酬と通知が次の試合終了後まで遅れていた）。順序も checkAch→save にし、付与した報酬が未保存で残らないようにする
   const lsCols=Math.max(M.maxInn,M.inning,M.lines.me.length,M.lines.cpu.length); // 回別ラインスコア（結果モーダル用）。延長戦では消化した回まで列を出す（従来は得点した回までの長さで決まり、無得点の延長回が列ごと消えていた）
   const playedCpu=M.inning,playedMe=M.half==='bottom'?M.inning:M.inning-1; // 消化した回は無得点でも「0」（未消化の回だけ「·」）
-  const lsHtml='<span class="small">'+M.opp.short+'：'+Array.from({length:lsCols},(_,i)=>M.lines.cpu[i]==null?(i<playedCpu?0:'·'):M.lines.cpu[i]).join(' ')+' ＝ '+M.score.cpu+'<br>あなた：'+Array.from({length:lsCols},(_,i)=>M.lines.me[i]==null?(i<playedMe?0:'·'):M.lines.me[i]).join(' ')+' ＝ '+M.score.me+'</span><br>';
+  const lsHtml='<span class="small">'+esc(M.opp.short)+'：'+Array.from({length:lsCols},(_,i)=>M.lines.cpu[i]==null?(i<playedCpu?0:'·'):M.lines.cpu[i]).join(' ')+' ＝ '+M.score.cpu+'<br>あなた：'+Array.from({length:lsCols},(_,i)=>M.lines.me[i]==null?(i<playedMe?0:'·'):M.lines.me[i]).join(' ')+' ＝ '+M.score.me+'</span><br>';
   modal(win?'🎉 勝利！':draw?'△ 引き分け':'● 敗戦…',
-   '<div class="center"><b style="font-size:22px">'+M.opp.short+' '+M.score.cpu+' - '+M.score.me+' あなた</b><br>'+lsHtml+
+   '<div class="center"><b style="font-size:22px">'+esc(M.opp.short)+' '+M.score.cpu+' - '+M.score.me+' あなた</b><br>'+lsHtml+
    'ヒット'+M.teamHits+'本 / 本塁打'+M.teamHr+'本 / 奪三振'+M.teamK+' / 相手安打'+(M.cpuHits||0)+'本<br>'+
    ((mvp.p&&mvp.v>0)?'🏅 MVP：'+esc(mvp.p.name)+(mvp.pitcher?'（投手）':'')+'（+50コイン）<br>':'')+((phaseMul>1||oppMul>1)?'<span class="small">報酬倍率：'+(phaseMul>1?('短期決戦 ×'+phaseMul+' '):'')+(oppMul>1?('格上ボーナス ×'+oppMul.toFixed(2)):'')+'</span><br>':'')+perfHtml+perfPitch+perfCpu+'<br><button class="btn mini" onclick="shareResult()">📤 結果を共有</button> <button class="btn gold mini" onclick="closeModal();setTimeout(()=>{if(S.phase===\'draft\')openDraft();else startMatch();},60)">⚾ 次の試合へ</button><br>'+
    '獲得：🪙 '+coinGain+'コイン（🎟 観客収入 +'+gate+' 含む） / 💪 '+tpGain+'TP<br>👥 観客動員 '+(fanDelta>=0?'+':'')+fanDelta+'人（現在 '+fmt(S.fans)+'人）<br>次の試合：<b>'+esc(nextMatchLabel())+'</b>'+seasonNote+(S.streak&&S.streak.n>=2?'<br>'+(S.streak.t==='W'?'🔥 '+S.streak.n+'連勝中！ 波に乗っている':'❄ '+S.streak.n+'連敗中…次で止めよう'):'')+nextNote+rivalNote+
