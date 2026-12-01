@@ -433,6 +433,8 @@ function loadFrom(useBak){
     if(S.streak)S.streak.n=Math.floor(S.streak.n); // 連勝数は整数に丸める（2.5 のような小数が残ると「2.5連勝中」と表示された）
     if(S.prevRankSnap!=null){if(!Array.isArray(S.prevRankSnap))delete S.prevRankSnap;else S.prevRankSnap=S.prevRankSnap.filter(n=>typeof n==='string');} // 前節順位スナップショットも検証する（文字列でない配列だと indexOf が常時 -1 で順位変動マークが二度と出なかった）
     if(S._sort!=null&&!['ovr','lv','age','hr','form','pos'].includes(S._sort))delete S._sort; // 並び替えキーの不正値は捨てる（残すと選手一覧のセレクト表示と実際の並びが食い違った）
+    if(S._rosterFilter!=null&&!['all','LEGEND','SSR','SR','R','N','inj','real'].includes(S._rosterFilter))delete S._rosterFilter; // 絞り込みの不正値は捨てる（未知の値はレア度一致として扱われ全選手が空表示になり、select表示の「絞り込みなし」と食い違った）
+    if(S._rosterTab!=null&&!['all','B','P'].includes(S._rosterTab))delete S._rosterTab; // タブの不正値は捨てる（残すと3ボタンとも未選択になり、空セクションの理由文も出なかった）
     if(S.nextOpp!=null){const no=S.nextOpp;if(no&&typeof no==='object'&&typeof no.key==='string'&&no.opp&&typeof no.opp==='object'&&Array.isArray(no.opp.batters)&&no.opp.pitcher&&typeof no.opp.pitcher==='object')_nextOppCache=no;else S.nextOpp=null;} // 次戦相手の生成済みキャッシュを復元する（形が壊れていたら捨てて再生成に任せる）
     ['se','crowd'].forEach(k=>{if(typeof S.settings[k]==='string'&&S.settings[k].trim()!==''&&isFinite(S.settings[k]))S.settings[k]=Number(S.settings[k]);}); // 音量の数値文字列も数値へ直す（範囲チェックは文字列でも素通りするが、volMul の戻りが文字列になり音量計算が文字列連結側に倒れる経路があった）
     if(!(S.settings.se>=0&&S.settings.se<=1))S.settings.se=1;if(!(S.settings.crowd>=0&&S.settings.crowd<=1))S.settings.crowd=1;
@@ -1090,7 +1092,7 @@ function showHome(){
     else if(S.phase==='draft')hn.innerHTML='🌱 ドラフト会議が待っている。新戦力を迎えよう。';
     else hn.innerHTML='📅 オフシーズン処理を進めると来季が始まる。';
   }catch(e){hn.textContent='';}}
-  if(S._fireworks){S._fireworks=false;S._fireworksSpin=true;setTimeout(launchFireworks,500);setTimeout(()=>{S._fireworksSpin=false;},9000);} // 勝利の花火（PayPayドーム名物）
+  if(S._fireworks){S._fireworks=false;S._fireworksSpin=true;setTimeout(()=>{if(!M||M.finished)launchFireworks();},500);setTimeout(()=>{S._fireworksSpin=false;},9000);} // 勝利の花火（PayPayドーム名物）。ホーム帰還直後に次の試合を始めた場合は打ち上げない（花火と効果音が次試合の冒頭に割り込んでいた）
 }
 let curPanelTitle='';
 function openPanel(title,html){if($('screen-panel').classList.contains('hidden'))panelReturnFocus=document.activeElement||null;curPanelTitle=title;const pb=$('panel-body');const wasHidden=$('screen-panel').classList.contains('hidden');const keep=!wasHidden?pb.scrollTop:0;$('panel-title').innerHTML=title;pb.innerHTML=html;$('screen-panel').classList.remove('hidden');if(keep)pb.scrollTop=keep;if(wasHidden){const cb2=$('btn-panel-close');if(cb2){try{cb2.focus({preventScroll:true});}catch(e){}}}} // 再描画でスクロール位置を保持する（H14：長い一覧で毎回先頭に戻らない）。新規に開いた時だけ閉じるボタンへ初期フォーカスを移す（再描画のたびに奪わない）
@@ -1704,7 +1706,7 @@ function startMatch(){
   $('modal-body').innerHTML+='<div class="flexrow" style="justify-content:center;margin-top:6px"><button class="btn" onclick="beginMatch(3)">3回（サクッと）</button><button class="btn gold" onclick="beginMatch(6)">6回（おすすめ）</button><button class="btn" onclick="beginMatch(9)">9回（本格派）</button><button class="btn sub" onclick="cancelMatchStart()">やめる</button></div>';
 }
 function doForfeit(){ // 棄権の実行（確認モーダル内のボタンから）。結果モーダルを出す前に確認モーダルを閉じる
-  if(!M||M.finished)return;
+  if(!M||M.finished||M.busy)return; // 投球・打球の処理中は棄権を受け付けない（飛翔中 tween の完了コールバックと競合し、終了済み試合へ結果が後書きされるレースの二重ガード。モーダルは開いたままになるので、処理が終われば押し直せる）
   $('modal').classList.add('hidden');modalCb=null;modalBackSafe=false;
   M._forfeited=true;finishMatch();
 }
@@ -1943,8 +1945,8 @@ function oppPitchInfoHtml(){ // 攻撃側の打者カードにも相手投手の
 function nextPA(){
   if(!M||M.finished)return;
   M.balls=0;M.strikes=0;M.busy=false;M._hrReplay=false;M._ibbLock=false;M._stealLock=false;M._boardTk=(M._boardTk||0)+1;updateSB();resetFielders();refreshBatterMesh();refreshDeckMesh(); // 盗塁ロックも打席単位で解く。オンデックも実際の次打者に合わせておく（従来は startPitch まで残り、回が替わった直後の投球前の隙間に正当な盗塁が「1球に1回まで」で弾かれることがあった）
-  if(M.inning===7&&M.half==='bottom'&&M.maxInn>=7&&!M._balloon){M._balloon=true;setTimeout(()=>{releaseBalloons();banner('🎈 ラッキー7！ 黄色いジェット風船！');},600);}
-  if(M.inning===5&&M.half==='bottom'&&!M._wave){M._wave=true;setTimeout(crowdWave,400);}
+  if(M.inning===7&&M.half==='bottom'&&M.maxInn>=7&&!M._balloon){M._balloon=true;const mRefB=M;setTimeout(()=>{if(M===mRefB&&!M.finished&&M.half==='bottom'&&M.inning===7){releaseBalloons();banner('🎈 ラッキー7！ 黄色いジェット風船！');}},600);} // 予約時点で試合を捕捉し、発火時に同じ場面のままか確認する（導入直後にシミュ/棄権で終わると、結果画面や敗戦後に風船とバナーが遅れて出ていた）
+  if(M.inning===5&&M.half==='bottom'&&!M._wave){M._wave=true;const mRefW=M;setTimeout(()=>{if(M===mRefW&&!M.finished&&M.half==='bottom'&&M.inning===5)crowdWave();},400);}
   if(M.inning===M.maxInn&&M.half==='bottom'&&!M._charge){M._charge=true;sfx('charge');}
   const tbKey=M.inning+'-'+M.half; // タイブレークは表・裏それぞれに二塁走者を置く（旧実装は裏に出なかった）
   if(M.inning>M.maxInn&&M._tbKey!==tbKey){M._tbKey=tbKey;if(M.bases.every(b=>!b)){M.bases=[null,true,null];updateRunners3D();updateSB();say('実況：延長タイブレーク！ 無死二塁から開始だ！');banner('⚡ タイブレーク');}}
@@ -2073,7 +2075,7 @@ function particleBurst(cx,cy,cz,color){
 }
 function launchFireworks(){
   const cols=[0xffd94d,0xff6b6b,0x6bc5ff,0x8aff8a,0xff9ff3];
-  for(let i=0;i<5;i++)setTimeout(()=>{particleBurst(rf(-22,22),rf(23,32),rf(-26,-2),cols[i%5]);sfx('hr');},i*380);
+  for(let i=0;i<5;i++)setTimeout(()=>{if(M&&!M.finished)return;particleBurst(rf(-22,22),rf(23,32),rf(-26,-2),cols[i%5]);sfx('hr');},i*380); // 連発の途中からでも、進行中の試合が始まっていたら残りを打ち上げない
 }
 /* --- プロスピA式ミートカーソル --- */
 let cursorPos={x:0.5,y:0.5},cursorMoved=false;
@@ -2619,6 +2621,7 @@ function resolveCpuPitch(quality){
     if(ballMesh)ballMesh.visible=true;
     addTween(0.8,pr=>{if(ballMesh)ballMesh.position.set(Math.sin(dir)*dist*pr,1.2+Math.sin(pr*Math.PI)*7,16.4-Math.cos(dir)*dist*pr);},()=>{
       if(ballMesh)ballMesh.visible=false;setCam('pitch');
+      if(!M||M.finished)return; // 飛翔中に棄権して試合が終了済みなら、結果を後から書き込まない（自軍側 finishHit と同じガード。従来は相手打球だけ無防備で、終了済み試合のスコア・打数・実況が裏で書き換わった）
       if(outcome==='HR'){banner('打たれた…ホームラン');sfx('out');}
       else if(outcome==='ERR'){sfx('hit');say('実況：野手が弾いた！ 失策で相手打者が生きる！'); // 失策出塁（自軍側の ERR と同じ扱い：安打にはならず、全走者1つ進塁）
         recCpuPA(cb.id,r=>{r.ab++;});const bE=M.bases;const errRid=bE[2];let rrE=0;if(bE[2])rrE=1;M.bases=[cb.id!=null?cb.id:true,bE[0]||null,bE[1]||null];
@@ -2747,7 +2750,7 @@ function simGame(){
 
 /* --- 試合終了・シーズン進行 --- */
 function finishMatch(){
-  if(!M||M.finished)return;M.finished=true;touch();meterActive=false;stopCrowd();hidePitchUI();
+  if(!M||M.finished)return;M.finished=true;touch();meterActive=false;slowmo=1;stopCrowd();hidePitchUI(); // slowmo もここで戻す（サヨナラ場面の 0.5 が飛翔中の棄権で復帰経路＝finishHit を通らず、次の試合の最初の打球まで全演出が半速になっていた）
   $('bat-controls').classList.add('hidden');$('pitch-controls').classList.add('hidden');
   const win=!M._forfeited&&M.score.me>M.score.cpu, draw=!M._forfeited&&M.score.me===M.score.cpu; // 棄権はスコアに関係なく敗戦
   if(win)S._fireworks=true;
