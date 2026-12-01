@@ -386,7 +386,8 @@ function loadFrom(useBak){
     if(!['season','cs','js','draft'].includes(S.phase))S.phase='season';
     if(typeof S.campYear!=='number'||!(S.campYear>=0)||!isFinite(S.campYear))S.campYear=0;if(typeof S.tradeYear!=='number'||!(S.tradeYear>=0)||!isFinite(S.tradeYear))S.tradeYear=0; // 文字列等の truthy な異常値も数値修復する（従来は ==null の時しか補完せず、厳密等価の年1回ガードが素通りしていた）
     if(S.hrRace!=null&&!Array.isArray(S.hrRace))S.hrRace=null;
-    if(Array.isArray(S.hrRace))S.hrRace=S.hrRace.filter(r=>r&&typeof r==='object'); // hrRace の要素も検証する（null・プリミティブ要素があると下の 0 本化で例外になり、修復全体が巻き戻っていた）
+    if(Array.isArray(S.hrRace))S.hrRace=S.hrRace.filter(r=>r&&typeof r==='object'&&typeof r.name==='string'); // hrRace の要素も検証する（null・プリミティブ要素があると下の 0 本化で例外になり、修復全体が巻き戻っていた）。名前が文字列でない要素も除く（レース表示の esc は通っても別人格として残り続けた）
+    if(Array.isArray(S.hrRace))S.hrRace.forEach(r=>{if(typeof r.hr==='string'&&isFinite(r.hr))r.hr=Number(r.hr);if(typeof r.hr!=='number'||!(r.hr>=0)||!isFinite(r.hr))r.hr=0;else r.hr=Math.floor(r.hr);}); // 本数も数値化する（文字列/NaN のままだとレースの並び替えが NaN 比較になり順位が不定で、表示も「NaN本」になっていた）
     // 開幕前（第1戦・全チーム未勝利）なのに本塁打王レースに本数が入っている旧セーブは0本へ戻す
     if(Array.isArray(S.hrRace)&&S.gameNo===1&&Array.isArray(S.standings)&&S.standings.every(t=>!t||typeof t!=='object'||(!(t.w>0)&&!(t.l>0)&&!(t.d>0))))S.hrRace.forEach(r=>{r.hr=0;}); // standings 要素の修復（後段）より前に走るため、要素が null でも例外にしない
     if(S.missions!=null&&(!S.missions||!Array.isArray(S.missions.list)))S.missions=null;
@@ -401,16 +402,20 @@ function loadFrom(useBak){
     // 数値フィールドの異常値（文字列/NaN/負数/球場Lv範囲外）も修復する（壊れたセーブでHUD表示や球場名が壊れるのを防ぐ）
     ['coins','tp','fans'].forEach(k=>{if(typeof S[k]!=='number'||!(S[k]>=0)||!isFinite(S[k]))S[k]=k==='fans'?1500:k==='tp'?20:600;});
     if(!(S.gameNo>=1)||!isFinite(S.gameNo))S.gameNo=1;if(!(S.year>=1)||!isFinite(S.year))S.year=1;
+    S.gameNo=Math.min(999,Math.floor(S.gameNo));S.year=Math.min(9999,Math.floor(S.year)); // 節・年は整数化して上限も付ける（小数のままだと HUD が「第1.5戦」、巨大値だと「第99999戦」と表示された）
     S.stadiumLv=clamp(Math.round(S.stadiumLv)||1,1,10);
     if(!S.stadiumLv)S.stadiumLv=1;if(!S.phase)S.phase='season';if(!S.gameNo)S.gameNo=1;if(!S.year)S.year=1;
     if(!['season','cs','js','draft','off'].includes(S.phase))S.phase='season';if(S.rival!=null&&typeof S.rival!=='string')S.rival=null; // フェーズが想定外の文字列だと各画面の分岐が総崩れになるため正規化する。宿敵名も文字列でなければ捨てる
     if(!Array.isArray(S.news))S.news=['球団創設！ ドリームスターズの長い物語が始まる。'];
+    S.news=S.news.filter(n=>typeof n==='string');if(!S.news.length)S.news=['球団創設！ ドリームスターズの長い物語が始まる。']; // ニュース要素も文字列だけに絞る（オブジェクト要素が混ざるとホームで「📰 [object Object]」と表示された）
     if(!Array.isArray(S.hof))S.hof=[];
     S.hof=S.hof.filter(h=>h&&typeof h==='object'&&typeof h.name==='string'); // 殿堂の要素も検証する（null要素があると記録パネルの h.name で落ちていた）
+    S.hof.forEach(h=>{if(typeof h.year==='string'&&isFinite(h.year))h.year=Number(h.year);if(typeof h.year!=='number'||!(h.year>=1)||!isFinite(h.year))h.year=(typeof S.year==='number'&&isFinite(S.year)&&S.year>=1)?Math.floor(S.year):1;else h.year=Math.floor(h.year);if(typeof h.note!=='string')h.note='';}); // 殿堂の年・ノートも正規化する（年がオブジェクト等だと記録パネルで「[object Object]年に殿堂入り」と表示され、ノートも同様に崩れていた）
     if(S.missions&&Array.isArray(S.missions.list)){ // ミッション要素も検証する（壊れた要素1つで missionAdd が例外になり、試合終了処理が結果モーダル前に止まっていた）
       const okM=S.missions.list.every(m=>m&&typeof m==='object'&&typeof m.key==='string'&&typeof m.label==='string'&&(m.target>=1)&&isFinite(m.target));
       if(!okM)S.missions=null;else S.missions.list.forEach(m=>{if(typeof m.target==='string'&&isFinite(m.target))m.target=Number(m.target);if(typeof m.prog==='string'&&isFinite(m.prog))m.prog=Number(m.prog);if(typeof m.prog!=='number'||!(m.prog>=0)||!isFinite(m.prog))m.prog=0;if(typeof m.reward==='string'&&isFinite(m.reward))m.reward=Number(m.reward);if(typeof m.reward!=='number'||!(m.reward>=0)||!isFinite(m.reward))m.reward=100;m.claimed=!!m.claimed;}); // prog/target の数値文字列も数値へ直す（文字列のままだと missionAdd の加算が文字列連結になった）。reward も同様に正規化する（従来は未検証で、文字列 reward だと受取時に所持コインが文字列連結で壊れた）
-    }if(!Array.isArray(S.ach))S.ach=[];if(!Array.isArray(S.champYear))S.champYear=[];
+    }if(!Array.isArray(S.ach))S.ach=[];S.ach=[...new Set(S.ach.filter(a=>typeof a==='string'))]; // 実績IDは文字列だけ＋重複除去（壊れた要素や重複があると「実績 X / 12 達成」の件数が水増しされ、達成済み表示もずれた）
+    if(!Array.isArray(S.champYear))S.champYear=[];S.champYear=S.champYear.map(y=>(typeof y==='string'&&isFinite(y))?Number(y):y).filter(y=>typeof y==='number'&&isFinite(y)&&y>=1).map(y=>Math.floor(y)); // 日本一の年も数値だけに絞る（文字列混入だと記録パネルの「○年目」列挙が崩れ、オブジェクトだと [object Object] になった）
     if(!isFinite(S.lastIdle)||!(S.lastIdle>0))S.lastIdle=Date.now(); // 文字列等の truthy な異常値も直す（従来は ! のみで、非数値だと放置収入が NaN になり受け取りで所持コイン自体が NaN 化していた）
     if(S.draftList!=null&&!Array.isArray(S.draftList))S.draftList=null; // ドラフト候補の固定保存（A4）
     if(Array.isArray(S.draftList)){S.draftList=S.draftList.filter(p=>p&&typeof p==='object');S.draftList.forEach(p=>{if(typeof p.name!=='string'||!p.name)p.name=pick(SURNAMES)+' '+pick(FIRSTNAMES);if(p.team!=null&&typeof p.team!=='string')delete p.team;if(!p.ss||typeof p.ss!=='object'||Array.isArray(p.ss))p.ss={ab:0,h:0,hr:0,rbi:0,sb:0,sbf:0,ip:0,k:0,er:0,w:0,g:0,l:0,sv:0};['ab','h','hr','rbi','sb','ip','k','er','w','g','l','sv','sbf'].forEach(k=>{if(typeof p.ss[k]==='string'&&isFinite(p.ss[k]))p.ss[k]=Number(p.ss[k]);if(typeof p.ss[k]!=='number'||!(p.ss[k]>=0))p.ss[k]=0;});if(!p.career||typeof p.career!=='object')p.career={ab:0,h:0,hr:0,rbi:0,sb:0,sbf:0,ip:0,k:0,er:0,w:0,l:0,sv:0,g:0,seasons:0};['ab','h','hr','rbi','sb','sbf','ip','k','er','w','l','sv','g','seasons'].forEach(k=>{if(typeof p.career[k]==='string'&&isFinite(p.career[k]))p.career[k]=Number(p.career[k]);if(typeof p.career[k]!=='number'||!(p.career[k]>=0))p.career[k]=0;});['meet','pow','run','def','vel','ctl','brk','sta'].forEach(k=>{if(!(p[k]>=0))p[k]=50;});if(p.lv==null||!(p.lv>=1))p.lv=1;if(p.exp==null||!(p.exp>=0))p.exp=0;if(!(p.age>=15&&p.age<=60))p.age=25;if(p.form==null||isNaN(p.form))p.form=0;if(p.inj==null||isNaN(p.inj)||p.inj<0)p.inj=0;if(!p.pos)p.pos=p.kind==='P'?'投手':'控え';if(!['B','P'].includes(p.kind))p.kind=(p.pos==='投手')?'P':'B';if(!['N','R','SR','SSR','LEGEND'].includes(p.rarity))p.rarity='N';if(!p.potential)p.potential='B';});if(S.draftList.length!==3)S.draftList=null;} // ドラフト候補にも選手本体と同じ欠損修復をする（ss等を欠いた候補が破損/復元セーブで入ると playerCard の p.ss.g で落ちてドラフト画面が開けなかった）
@@ -419,12 +424,17 @@ function loadFrom(useBak){
      if(Array.isArray(S.draftList))S.draftList.forEach(p=>{if(!p||typeof p!=='object')return;if(typeof p.id!=='number'||!isFinite(p.id)||seenIds.has(p.id))p.id=++mxId;seenIds.add(p.id);if(p.id>mxId)mxId=p.id;});} // ドラフト候補の id も重複解消の対象にする（候補が在籍選手と同じ id のままだと、指名して加入した瞬間に同 id が2人になり成績・写真が混線した）
     uidC=1000+Math.max(S.players.reduce((m,p)=>Math.max(m,p.id||0),0),(S.draftList||[]).reduce((m,p)=>Math.max(m,(p&&p.id)||0),0))+ri(1,50);
     if(!S.photos||typeof S.photos!=='object'||Array.isArray(S.photos))S.photos={}; // 型が壊れている（文字列・配列）と、この後の id キー代入が strict モードで例外になりセーブ喪失に見えていた
+    Object.keys(S.photos).forEach(k=>{if(typeof S.photos[k]!=='string'||!S.photos[k])delete S.photos[k];}); // 写真の値も文字列だけにする（オブジェクト値が混ざると photoOf がそのまま返し、似顔絵 img の src が「[object Object]」になって顔が壊れた）
     // 写真キーの id 化（D5）：在籍選手の名前キー写真を id キーへ移し、名前キーは殿堂表示用に残さない（同名新人への引き継ぎ防止）
     S.players.forEach(p=>{if(p.id!=null&&S.photos[p.name]&&!S.photos['id'+p.id]&&!(S.hof||[]).some(h=>h.name===p.name)){S.photos['id'+p.id]=S.photos[p.name];delete S.photos[p.name];}}); // 殿堂入り選手と同名の現役選手がいる場合、殿堂表示用の名前キー写真は移さない（移すと殿堂の顔が消え、無関係な現役選手が引退選手の写真を引き継いだ）
-    if(!S.settings||typeof S.settings!=='object'||Array.isArray(S.settings))S.settings={se:1,crowd:1,mute:false};if(!(S.scoutPity>=0)||!isFinite(S.scoutPity))S.scoutPity=0; // scoutPity も数値修復する（文字列だと天井カウントが文字列連結で壊れた）。settings の型も検証する（文字列だと S.settings.se=1 の代入が例外になっていた）
+    if(!S.settings||typeof S.settings!=='object'||Array.isArray(S.settings))S.settings={se:1,crowd:1,mute:false};if(!(S.scoutPity>=0)||!isFinite(S.scoutPity))S.scoutPity=0;if(typeof S.scoutPity==='number')S.scoutPity=Math.floor(S.scoutPity); // scoutPity も数値修復する（文字列だと天井カウントが文字列連結で壊れた）。小数も整数化する（「天井まであと 12.5 回」表示の防止）。settings の型も検証する（文字列だと S.settings.se=1 の代入が例外になっていた）
     S.players.forEach(p=>{if(p&&typeof p==='object')p.retired=false;});(S.draftList||[]).forEach(p=>{if(p&&typeof p==='object')p.retired=false;});
     if(S.streak!=null&&(!S.streak||typeof S.streak!=='object'||!['W','L'].includes(S.streak.t)||!(S.streak.n>=1)||!isFinite(S.streak.n)))S.streak=null; // 連勝/連敗の形が壊れている旧セーブは捨てる（残すと試合終了時の n+1 が NaN 化して二度と直らなかった）
+    if(S.streak)S.streak.n=Math.floor(S.streak.n); // 連勝数は整数に丸める（2.5 のような小数が残ると「2.5連勝中」と表示された）
+    if(S.prevRankSnap!=null){if(!Array.isArray(S.prevRankSnap))delete S.prevRankSnap;else S.prevRankSnap=S.prevRankSnap.filter(n=>typeof n==='string');} // 前節順位スナップショットも検証する（文字列でない配列だと indexOf が常時 -1 で順位変動マークが二度と出なかった）
+    if(S._sort!=null&&!['ovr','lv','age','hr','form','pos'].includes(S._sort))delete S._sort; // 並び替えキーの不正値は捨てる（残すと選手一覧のセレクト表示と実際の並びが食い違った）
     if(S.nextOpp!=null){const no=S.nextOpp;if(no&&typeof no==='object'&&typeof no.key==='string'&&no.opp&&typeof no.opp==='object'&&Array.isArray(no.opp.batters)&&no.opp.pitcher&&typeof no.opp.pitcher==='object')_nextOppCache=no;else S.nextOpp=null;} // 次戦相手の生成済みキャッシュを復元する（形が壊れていたら捨てて再生成に任せる）
+    ['se','crowd'].forEach(k=>{if(typeof S.settings[k]==='string'&&S.settings[k].trim()!==''&&isFinite(S.settings[k]))S.settings[k]=Number(S.settings[k]);}); // 音量の数値文字列も数値へ直す（範囲チェックは文字列でも素通りするが、volMul の戻りが文字列になり音量計算が文字列連結側に倒れる経路があった）
     if(!(S.settings.se>=0&&S.settings.se<=1))S.settings.se=1;if(!(S.settings.crowd>=0&&S.settings.crowd<=1))S.settings.crowd=1;
     if(!(S.settings.speed>=1&&S.settings.speed<=3)||!isFinite(S.settings.speed))S.settings.speed=1;else S.settings.speed=Math.round(S.settings.speed);S.settings.mute=!!S.settings.mute;
     if(!S.v2){ // v2移行：順位表のチーム名を実在チームへ差し替え（勝敗は引き継ぐ）
@@ -1183,7 +1193,7 @@ function renderSeason(){
      const mineNames=new Set(mineList.map(m=>m.name));
      const race=S.hrRace.filter(r=>!mineNames.has(r.name)).concat(mineList.map(m=>({name:m.name+'（自軍）',hr:m.ss.hr}))).sort((a,b)=>b.hr-a.hr).slice(0,5);
      if(!race.length||race[0].hr<=0)return '<h3 style="margin-top:10px">⚾ 本塁打王レース</h3><p class="small">まだ今季の本塁打は出ていない。最初の1本を打つのは誰だ？</p>'; // 全員0本の間は架空の順位を並べない
-     return '<h3 style="margin-top:10px">⚾ 本塁打王レース</h3>'+race.map((r,i)=>'<div class="card"><span class="pos-chip p'+(i+1)+'">'+(i+1)+'</span> '+esc(r.name)+' — <b>'+r.hr+'本</b></div>').join('');})()+ // レース名（自軍選手名を含む）も esc する（記録パネルと揃える）
+     return '<h3 style="margin-top:10px">⚾ 本塁打王レース</h3>'+race.map((r,i)=>'<div class="card"><span class="pos-chip p'+(i+1)+'">'+(i+1)+'</span> '+esc(r.name)+' — <b>'+Math.floor(r.hr||0)+'本</b></div>').join('');})()+ // レース名（自軍選手名を含む）も esc する（記録パネルと揃える）。本数は表示側でも整数化する（load 正規化を通らない経路でも小数・NaN を出さない）
    (()=>{if(S.phase!=='season')return '';const oi=nextOppInfo();const od=oi.oppDef;const opp=oi.opp;const tp=opp.pitcher;const ms=myStarter();const oIdx=sorted.findIndex(x=>x.t.name===od.name);return '<div class="card" style="margin-top:10px">🔍 次戦プレビュー<br>相手：<b>'+esc(od.name)+'</b>（総合力 '+opp.str+(oIdx>=0&&!noGames?'・現在'+(oIdx+1)+'位':'')+'）<br>相手先発：<b>'+esc(tp.name)+'</b>（球速目安 約'+Math.round(118+tp.vel*0.42)+'km/h）<br>自軍先発予定：<b>'+(ms?esc(ms.name):'未定')+'</b>'+(ms?'（投手総合'+pitOverall(ms)+'）':'')+'<br><span class="small">※プレビューと実際の試合は同じ相手チーム（生成は次の1試合分を固定）</span></div>';})()+ // プレビューは実試合と同一のキャッシュ済みチームを使う（A9改：生成し直すと控えのランダム補充で数字が毎回変わった）。自軍先発予定（N4）と相手の現在順位（N66）も出す。選手名は esc する（他画面と揃える）
    '<p class="small" style="margin-top:8px">次の試合：<b>'+esc(nextMatchLabel())+'</b>'+(S.streak&&S.streak.n>=2?'<br>'+(S.streak.t==='W'?'🔥 現在 '+S.streak.n+'連勝中！':'❄ 現在 '+S.streak.n+'連敗中…次で止めよう'):'')+'<br>3位以内でクライマックス進出、優勝で日本シリーズへ。シーズンは一生エンドレスに続く。選手は歳を取り、引退し、新人が入る。</p>'+
    '<div class="flexrow"><button class="btn gold" onclick="closePanel();if(S.phase===\'draft\')openDraft();else startMatch();">'+(S.phase==='draft'?'🌱 ドラフト会議へ':S.phase==='off'?'📅 シーズン終了処理へ':'⚾ 次の試合へ')+'</button></div>'); // ボタン文言もフェーズに連動（H12）
