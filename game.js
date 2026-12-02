@@ -370,12 +370,12 @@ function loadFrom(useBak){
       if(p.team!=null&&typeof p.team!=='string')delete p.team;
       if(!p.ss||typeof p.ss!=='object'||Array.isArray(p.ss))p.ss={ab:0,h:0,hr:0,rbi:0,sb:0,sbf:0,ip:0,k:0,er:0,w:0,g:0,l:0,sv:0}; // 型が壊れた ss（文字列等）は初期化する（従来は falsy チェックだけで、truthy な非オブジェクトへの代入が strict モードで例外になり load 全体が落ちた。career 側の型チェックに揃える）
       ['ab','h','hr','rbi','sb','ip','k','er','w','g','l','sv','sbf'].forEach(k=>{if(typeof p.ss[k]==='string'&&isFinite(p.ss[k]))p.ss[k]=Number(p.ss[k]);if(typeof p.ss[k]!=='number'||!(p.ss[k]>=0))p.ss[k]=0;}); // 出場/敗戦/セーブ/盗塁死も旧セーブで欠けていたら0で補う（従来は w までしか修復されず、表示側の ||0 頼みだった）
-      if(p.lv==null||!(p.lv>=1))p.lv=1;if(p.exp==null||!(p.exp>=0))p.exp=0;
+      if(p.lv==null||!(p.lv>=1))p.lv=1;if(p.exp==null||!(p.exp>=0))p.exp=0;p.lv=Math.min(Math.floor(p.lv),999);p.exp=Math.min(p.exp,1000000);
       // 年齢・調子・故障・能力値の欠損/NaNを補完（欠けたままだと年越し処理で年齢がNaN化し引退判定が壊れる）
       if(!(p.age>=15&&p.age<=60))p.age=25;
       if(p.form==null||isNaN(p.form))p.form=0; else p.form=clamp(p.form,-2,2);
       if(p.inj==null||isNaN(p.inj)||p.inj<0)p.inj=0;
-      ['meet','pow','run','def','vel','ctl','brk','sta'].forEach(k=>{if(!(p[k]>=0))p[k]=50;});
+      ['meet','pow','run','def','vel','ctl','brk','sta'].forEach(k=>{if(!(p[k]>=0))p[k]=50;else p[k]=Math.min(99,Math.round(p[k]));});
       if(!p.pos)p.pos=p.kind==='P'?'投手':'控え';
       if(!p.career||typeof p.career!=='object')p.career={ab:0,h:0,hr:0,rbi:0,sb:0,sbf:0,ip:0,k:0,er:0,w:0,l:0,sv:0,g:0,seasons:0}; // 通算成績（旧セーブはゼロから補完）
       ['ab','h','hr','rbi','sb','sbf','ip','k','er','w','l','sv','g','seasons'].forEach(k=>{if(typeof p.career[k]==='string'&&isFinite(p.career[k]))p.career[k]=Number(p.career[k]);if(typeof p.career[k]!=='number'||!(p.career[k]>=0)||!isFinite(p.career[k]))p.career[k]=0;}); // 数値文字列も数値へ直す（文字列のままだと年越し積算が文字列連結になり通算が水増しされた）
@@ -418,7 +418,7 @@ function loadFrom(useBak){
     if(!Array.isArray(S.champYear))S.champYear=[];S.champYear=S.champYear.map(y=>(typeof y==='string'&&isFinite(y))?Number(y):y).filter(y=>typeof y==='number'&&isFinite(y)&&y>=1).map(y=>Math.floor(y)); // 日本一の年も数値だけに絞る（文字列混入だと記録パネルの「○年目」列挙が崩れ、オブジェクトだと [object Object] になった）
     if(!isFinite(S.lastIdle)||!(S.lastIdle>0))S.lastIdle=Date.now(); // 文字列等の truthy な異常値も直す（従来は ! のみで、非数値だと放置収入が NaN になり受け取りで所持コイン自体が NaN 化していた）
     if(S.draftList!=null&&!Array.isArray(S.draftList))S.draftList=null; // ドラフト候補の固定保存（A4）
-    if(Array.isArray(S.draftList)){S.draftList=S.draftList.filter(p=>p&&typeof p==='object');S.draftList.forEach(p=>{if(typeof p.name!=='string'||!p.name)p.name=pick(SURNAMES)+' '+pick(FIRSTNAMES);if(p.team!=null&&typeof p.team!=='string')delete p.team;if(!p.ss||typeof p.ss!=='object'||Array.isArray(p.ss))p.ss={ab:0,h:0,hr:0,rbi:0,sb:0,sbf:0,ip:0,k:0,er:0,w:0,g:0,l:0,sv:0};['ab','h','hr','rbi','sb','ip','k','er','w','g','l','sv','sbf'].forEach(k=>{if(typeof p.ss[k]==='string'&&isFinite(p.ss[k]))p.ss[k]=Number(p.ss[k]);if(typeof p.ss[k]!=='number'||!(p.ss[k]>=0))p.ss[k]=0;});if(!p.career||typeof p.career!=='object')p.career={ab:0,h:0,hr:0,rbi:0,sb:0,sbf:0,ip:0,k:0,er:0,w:0,l:0,sv:0,g:0,seasons:0};['ab','h','hr','rbi','sb','sbf','ip','k','er','w','l','sv','g','seasons'].forEach(k=>{if(typeof p.career[k]==='string'&&isFinite(p.career[k]))p.career[k]=Number(p.career[k]);if(typeof p.career[k]!=='number'||!(p.career[k]>=0))p.career[k]=0;});['meet','pow','run','def','vel','ctl','brk','sta'].forEach(k=>{if(!(p[k]>=0))p[k]=50;});if(p.lv==null||!(p.lv>=1))p.lv=1;if(p.exp==null||!(p.exp>=0))p.exp=0;if(!(p.age>=15&&p.age<=60))p.age=25;if(p.form==null||isNaN(p.form))p.form=0;if(p.inj==null||isNaN(p.inj)||p.inj<0)p.inj=0;if(!p.pos)p.pos=p.kind==='P'?'投手':'控え';if(!['B','P'].includes(p.kind))p.kind=(p.pos==='投手')?'P':'B';if(!['N','R','SR','SSR','LEGEND'].includes(p.rarity))p.rarity='N';if(!p.potential)p.potential='B';});if(S.draftList.length!==3)S.draftList=null;} // ドラフト候補にも選手本体と同じ欠損修復をする（ss等を欠いた候補が破損/復元セーブで入ると playerCard の p.ss.g で落ちてドラフト画面が開けなかった）
+    if(Array.isArray(S.draftList)){S.draftList=S.draftList.filter(p=>p&&typeof p==='object');S.draftList.forEach(p=>{if(typeof p.name!=='string'||!p.name)p.name=pick(SURNAMES)+' '+pick(FIRSTNAMES);if(p.team!=null&&typeof p.team!=='string')delete p.team;if(!p.ss||typeof p.ss!=='object'||Array.isArray(p.ss))p.ss={ab:0,h:0,hr:0,rbi:0,sb:0,sbf:0,ip:0,k:0,er:0,w:0,g:0,l:0,sv:0};['ab','h','hr','rbi','sb','ip','k','er','w','g','l','sv','sbf'].forEach(k=>{if(typeof p.ss[k]==='string'&&isFinite(p.ss[k]))p.ss[k]=Number(p.ss[k]);if(typeof p.ss[k]!=='number'||!(p.ss[k]>=0))p.ss[k]=0;});if(!p.career||typeof p.career!=='object')p.career={ab:0,h:0,hr:0,rbi:0,sb:0,sbf:0,ip:0,k:0,er:0,w:0,l:0,sv:0,g:0,seasons:0};['ab','h','hr','rbi','sb','sbf','ip','k','er','w','l','sv','g','seasons'].forEach(k=>{if(typeof p.career[k]==='string'&&isFinite(p.career[k]))p.career[k]=Number(p.career[k]);if(typeof p.career[k]!=='number'||!(p.career[k]>=0))p.career[k]=0;});['meet','pow','run','def','vel','ctl','brk','sta'].forEach(k=>{if(!(p[k]>=0))p[k]=50;else p[k]=Math.min(99,Math.round(p[k]));});if(p.lv==null||!(p.lv>=1))p.lv=1;if(p.exp==null||!(p.exp>=0))p.exp=0;p.lv=Math.min(Math.floor(p.lv),999);p.exp=Math.min(p.exp,1000000);if(!(p.age>=15&&p.age<=60))p.age=25;if(p.form==null||isNaN(p.form))p.form=0;else p.form=clamp(p.form,-2,2);if(p.inj==null||isNaN(p.inj)||p.inj<0)p.inj=0;if(!p.pos)p.pos=p.kind==='P'?'投手':'控え';if(!['B','P'].includes(p.kind))p.kind=(p.pos==='投手')?'P':'B';if(!['N','R','SR','SSR','LEGEND'].includes(p.rarity))p.rarity='N';if(!p.potential)p.potential='B';});if(S.draftList.length!==3)S.draftList=null;} // ドラフト候補にも選手本体と同じ欠損修復をする（ss等を欠いた候補が破損/復元セーブで入ると playerCard の p.ss.g で落ちてドラフト画面が開けなかった）
     {const seenIds=new Set();let mxId=S.players.reduce((m,p)=>Math.max(m,(typeof p.id==='number'&&isFinite(p.id))?p.id:0),0); // 選手 id の重複・非数値を解消する（復元データ等で id が重なると成績・写真が id キーで混線するため、重複側へ新しい id を振り直す）
      S.players.forEach(p=>{if(typeof p.id!=='number'||!isFinite(p.id)||seenIds.has(p.id))p.id=++mxId;seenIds.add(p.id);});
      if(Array.isArray(S.draftList))S.draftList.forEach(p=>{if(!p||typeof p!=='object')return;if(typeof p.id!=='number'||!isFinite(p.id)||seenIds.has(p.id))p.id=++mxId;seenIds.add(p.id);if(p.id>mxId)mxId=p.id;});} // ドラフト候補の id も重複解消の対象にする（候補が在籍選手と同じ id のままだと、指名して加入した瞬間に同 id が2人になり成績・写真が混線した）
@@ -1363,7 +1363,7 @@ function doTrain(pid,key){
 /* --- スカウト（ガチャ） --- */
 /* --- 写真インポート（本人の端末の写真だけを使う：外部送信なし・端末内保存） --- */
 let photoTarget=null; // {id, name}
-function purgePortraitCache(p){if(!p)return;const nm=p.name||'';const keys=new Set(['faceid'+p.id,'facenm'+nm+'|'+(p.team||'')]);if(nm)keys.add(nm+(p.team||'')+'|'+(p.pos||'')+'|'+(p.rarity||'')+'|'+(p.kind||''));Object.keys(_portraitCache).forEach(k=>{if(keys.has(k)){const tv=_portraitCache[k];if(tv&&tv.isTexture)tv.dispose();delete _portraitCache[k];}});} // 写真まわりのキャッシュ掃除を共通化する。対象は完全一致キーだけ（従来の部分一致 includes は「佐藤」で「佐藤輝明」など他選手の顔まで巻き添えで消し、空名では全消去になった）。在籍選手の3D顔キーは 'faceid<id>' で名前を含まないため、従来の名前一致だけでは写真を替えても3Dの頭だけ古い写真が残った
+function purgePortraitCache(p){if(!p)return;_facePhotoFailed.delete('faceid'+p.id);_facePhotoFailed.delete('facenm'+(p.name||'')+'|'+(p.team||''));const nm=p.name||'';const keys=new Set(['faceid'+p.id,'facenm'+nm+'|'+(p.team||'')]);if(nm)keys.add(nm+(p.team||'')+'|'+(p.pos||'')+'|'+(p.rarity||'')+'|'+(p.kind||''));Object.keys(_portraitCache).forEach(k=>{if(keys.has(k)){const tv=_portraitCache[k];if(tv&&tv.isTexture)tv.dispose();delete _portraitCache[k];}});} // 写真まわりのキャッシュ掃除を共通化する。対象は完全一致キーだけ（従来の部分一致 includes は「佐藤」で「佐藤輝明」など他選手の顔まで巻き添えで消し、空名では全消去になった）。在籍選手の3D顔キーは 'faceid<id>' で名前を含まないため、従来の名前一致だけでは写真を替えても3Dの頭だけ古い写真が残った
 function setPlayerPhoto(pid){const p=S.players.find(x=>x.id===pid);if(!p){toast('その選手はまだ在籍していないので写真は設定できない（加入後に選手一覧から設定してね）');return;}photoTarget={id:p.id,name:p.name};$('photo-input').click();toast(p.name+' の写真を選んでね（端末内だけに保存される）');}
 function clearPlayerPhoto(pid){const p=S.players.find(x=>x.id===pid);touch();if(S.photos){delete S.photos['id'+pid];if(p&&!(S.hof||[]).some(h=>h.name===p.name))delete S.photos[p.name];}purgePortraitCache(p);save();rerenderPanel();toast('写真を消した');}
 function onPhotoFile(ev){
@@ -1534,8 +1534,9 @@ function renderMissions(){
   const claimable=S.missions.list.filter(m=>!m.claimed&&m.prog>=m.target).length;
   openPanel('🎯 今日のミッション',h+(claimable>=2?'<div class="flexrow" style="margin:4px 0 8px"><button class="btn gold" onclick="claimAllMissions()">🎁 受取可能な報酬をまとめて受け取る（'+claimable+'件）</button></div>':'')+(S.missions.list.every(m=>m.claimed)?'<p>🎉 今日のミッションは全て完了！ お疲れさま。明日0時に新しいミッションが届くよ。</p>':'')+'<p class="small">ミッションは毎日0時に新しくなる。</p>');
 }
-function claimMission(i){const m=S.missions.list[i];if(!m||m.claimed||m.prog<m.target)return;touch();m.claimed=true;const rw=(typeof m.reward==='number'&&isFinite(m.reward)&&m.reward>=0)?m.reward:100;S.coins+=rw;sfx('coin');save();renderMissions();refreshHUD();toast('報酬 '+rw+'コイン ゲット！');} // reward が壊れたまま受取に来ても所持コインを壊さない（load 正規化を通らない復元直後などの経路向けの二重ガード）
+function claimMission(i){const _md=S.missions&&S.missions.date;ensureMissions();if(!S.missions||S.missions.date!==_md){renderMissions();return;}const m=S.missions.list[i];if(!m||m.claimed||m.prog<m.target)return;touch();m.claimed=true;const rw=(typeof m.reward==='number'&&isFinite(m.reward)&&m.reward>=0)?m.reward:100;S.coins+=rw;sfx('coin');save();renderMissions();refreshHUD();toast('報酬 '+rw+'コイン ゲット！');} // reward が壊れたまま受取に来ても所持コインを壊さない（load 正規化を通らない復元直後などの経路向けの二重ガード）
 function claimAllMissions(){ // 受取可能なミッション報酬をまとめて受け取る（従来は1件ずつ押すたびに再描画され、複数件あると手間だった）
+  const _md=S.missions&&S.missions.date;ensureMissions();if(!S.missions||S.missions.date!==_md){renderMissions();return;}
   if(!S.missions||!Array.isArray(S.missions.list))return;
   const ready=S.missions.list.filter(m=>!m.claimed&&m.prog>=m.target);
   if(!ready.length){toast('受け取れる報酬はまだない');return;}
@@ -1690,7 +1691,7 @@ function startMatch(){
   closePanel();
   if(S.phase==='draft'){openDraft();return;}
   const oi=nextOppInfo(),oppDef=oi.oppDef,label=oi.label;
-  M={phase:S.phase,label,oppDef,opp:oi.opp,_oppStarterName:oi.opp.pitcher.name,lineup:buildLineup(),starter:myStarter(),
+  M={phase:S.phase,label,oppDef,opp:JSON.parse(JSON.stringify(oi.opp)),_oppStarterName:oi.opp.pitcher.name,lineup:buildLineup(),starter:myStarter(),
      inning:1,half:'top',outs:0,balls:0,strikes:0,bases:[null,null,null],score:{me:0,cpu:0},
      li:0,ci:0,busy:false,ballLive:false,ballP:0,swungEarly:false,finished:false,
      pa:{},cpuPa:{},steals:{},pit:{outs:0,k:0,er:0},teamHits:0,teamHr:0,teamK:0,teamEr:0,maxInn:INN_DEFAULT,lines:{me:[],cpu:[]},gameStats:{},oppPitches:0,myPitches:0,pinchUsed:false,relieved:0,_usedPitchers:[]};
@@ -1718,8 +1719,8 @@ function cancelMatchStart(fromBack){ // 試合開始モーダルのキャンセ�
 function beginMatch(inn){
   if(!M||M.begun)return; // 試合開始モーダルをキャンセル済み（M=null）のまま呼ばれても落ちない（読込待ちの間隔タイマー経由で実際に発生していた）
   if(!EXT.ready&&!EXT.failed&&!M._extWaited&&window.THREE&&THREE.GLTFLoader){ // 外部3Dモデルの読み込み待ち（最大8秒で従来モデルにフォールバック）。待ちは1回だけ：ロードがハングして EXT.failed も立たない場合、8秒後も同条件で再入して無限リトライになっていた
-    toast('🎨 3Dモデル読み込み中…');const t0=Date.now();
-    const iv=setInterval(()=>{if(!M||M.begun){clearInterval(iv);return;}if(EXT.ready||EXT.failed||Date.now()-t0>8000){clearInterval(iv);M._extWaited=true;beginMatch(inn);}},250);return;}
+    toast('🎨 3Dモデル読み込み中…');const t0=Date.now();const mRef=M;if(M._extIv)clearInterval(M._extIv);
+    const iv=setInterval(()=>{if(M!==mRef||!M||M.begun){clearInterval(iv);return;}if(EXT.ready||EXT.failed||Date.now()-t0>8000){clearInterval(iv);M._extWaited=true;beginMatch(inn);}},250);M._extIv=iv;return;}
   M.begun=true;
   try{if(window.NativeApp)NativeApp.keepAwake(true);}catch(e){}
   if(!S.tutoDone){S.tutoDone=true;save();const mRef=M;setTimeout(()=>{if(M===mRef&&!M.finished)toast('📖 守備：球種→メーターを金ゾーンで止めてリリース！',3600);},600);
@@ -1783,6 +1784,7 @@ function applyOutcome(side,outcome){
   const b=M.bases;let runs=0;const old=[!!b[0],!!b[1],!!b[2]];
   let scoredIds=null; // このプレーで実際に生還した走者のID列（自責のID配分 chargeCpuEr 用。特定できる経路だけ埋める）
   const mark=isMe?(batter.id||'cpu'):(batter.id!=null?batter.id:null); // 相手の走者も打者本人のIDを塁上に残す（従来は null→true の別人格になり、相手の盗塁判定や走者本人の走力を使う進塁判定が一生働かなかった）
+  // 注：K/OUT は現在の呼び出し側からは渡されない（手動は outPlayExtras、シミュは simOutcomePA が処理し、併殺率はそちらの 0.40 が実効値）。この分岐は防御的に残す
   if(outcome==='K'||outcome==='OUT'){
     const outsBefore=M.outs;
     M.outs++;
@@ -2324,7 +2326,7 @@ function resolveContact(dz){
      if(!M||M.finished)return; // 飛翔中に棄権して試合が終了済みなら、結果を後から書き込まない
      if(ballMesh)ballMesh.visible=false;setCam('bat');slowmo=1;dustPuff(lx,0.15,lz,outcome==='OUT'?8:5,outcome!=='OUT');
      if(outcome==='HR'){banner('ホームラン！！');sfx('hr');vib('0,70,50,150');exciteCrowd(1);
-       particleBurst(lx,4,lz,0xffd94d);setTimeout(()=>particleBurst(lx+rf(-3,3),6,lz+rf(-2,2),0xff9ff3),260);setTimeout(()=>particleBurst(lx+rf(-4,4),5,lz,0x6bc5ff),520);
+       particleBurst(lx,4,lz,0xffd94d);setTimeout(()=>{if(M&&!M.finished)particleBurst(lx+rf(-3,3),6,lz+rf(-2,2),0xff9ff3);},260);setTimeout(()=>{if(M&&!M.finished)particleBurst(lx+rf(-4,4),5,lz,0x6bc5ff);},520);
        showTelop('<div><div class="tt-name">💥 ホームラン！</div><div class="tt-sub">'+esc(bt.name)+' — 推定飛距離'+Math.round(dist*3)+'m！ '+t.type.label+' '+t.speed+'km/h を完璧に捉えた！</div></div>',2300);
        {const btk=(M._boardTk=(M._boardTk||0)+1);drawBoard('ホームラン！',bt.name);setTimeout(()=>{if(M&&M._boardTk===btk)drawBoard('⚾⚾⚾',bt.name);},450);setTimeout(()=>{if(M&&M._boardTk===btk)drawBoard('ホームラン！',bt.name+' おめでとう！');},900);}}
      else if(outcome==='OUT'){sfx('out');}
@@ -2388,8 +2390,8 @@ function flushPitcherStats(){
   (M._expPitchers=M._expPitchers||[]).push({id:st.id,outs:M.pit.outs+(M.outs-(M._pitCounted||0)),k:M.pit.k,er:M.pit.er}); // 降板投手の経験値用に投球内容を控える（E6）。自責点も控えて、投手MVPスコアの計算で降板分も差し引けるようにする（従来は現投手の自責しか引かれず、継投で荒れた試合ほど先発のMVPスコアが過大になっていた）
   M.pitGame=M.pitGame||{k:0,er:0};M.pitGame.k+=M.pit.k;M.pitGame.er+=M.pit.er; // チーム全体の当日投手成績（N28）
   M.pit={outs:0,k:0,er:0};M._pitCounted=M.outs;
-  const nb=M.bases.filter(b=>b).length;
-  M._inheritedLeft=nb;M._inheritedIds=M.bases.filter(b=>b!=null);if(nb>0)M._inheritedPid=st.id; // 残した走者の得点は降板投手の自責点にする（E3）。走者を ID 単位でも追跡し、アウトで消えた分は inheritedRunnerOut で枠から外す。無走者での継投では前任の残り枠もここでリセットする
+  const nb=M.bases.filter(b=>b!=null&&b!==true).length;
+  M._inheritedLeft=nb;M._inheritedIds=M.bases.filter(b=>b!=null&&b!==true);if(nb>0)M._inheritedPid=st.id; // 残した走者の得点は降板投手の自責点にする（E3）。走者を ID 単位でも追跡し、アウトで消えた分は inheritedRunnerOut で枠から外す。無走者での継投では前任の残り枠もここでリセットする
 }
 function reliefPitch(){
   if(!M||M.finished)return;

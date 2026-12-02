@@ -277,6 +277,7 @@ select.sort-sel{background:#0c1a2c;color:#eaf4ff;border:1.5px solid #3f74b5;bord
 }
 /* キーボード操作時のフォーカス表示（H24） */
 button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+#screen-game:has(#cursor-zone:not(.hidden)) #pitch-info{visibility:hidden} /* 標準レイアウト（高さ500px超の横持ち等）でも、投球情報が5行に伸びるとカーソルゾーンと最大約48px重なったため、カーソル表示中は投球情報を退ける（縦持ち・低丈横持ちの既存方式と統一） */
 #cursor-zone:focus-visible{outline:2px solid var(--gold);outline-offset:2px} /* ミートカーソル領域（div）にもフォーカス表示を付け、矢印キーが効く状態か分かるようにする */
 
 /* ============================================================
