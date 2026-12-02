@@ -8,9 +8,9 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div id="flash"></div>
-<canvas id="gl"></canvas>
-<div id="vignette"></div>
+<div id="flash" aria-hidden="true"></div>
+<canvas id="gl" aria-hidden="true"></canvas>
+<div id="vignette" aria-hidden="true"></div>
 
 <!-- ===== 上部HUD（常時） ===== -->
 <header id="hud">
@@ -125,7 +125,7 @@
   </div>
 </div>
 
-<div id="splash"><img src="icon.png" alt=""><div>ドリームペナント3D</div><div class="splash-sub">DREAM PENNANT 3D</div><div class="splash-bar"><i></i></div></div>
+<div id="splash" aria-hidden="true"><img src="icon.png" alt=""><div>ドリームペナント3D</div><div class="splash-sub">DREAM PENNANT 3D</div><div class="splash-bar"><i></i></div></div>
 <input type="file" id="photo-input" accept="image/*" class="hidden">
 <div id="toast" class="hidden" role="status" aria-live="polite"></div>
 <div id="big-banner" class="hidden" aria-live="polite"></div>
