@@ -67,7 +67,7 @@
     </div>
     <div id="sb-lines"></div>
   </div>
-  <div id="intro-telop" class="hidden"></div>
+  <div id="intro-telop" class="hidden" aria-live="polite"></div> <!-- IMP40-19: テロップも読み上げ対象にする -->
   <div id="commentary" aria-live="polite"></div>
   <div id="batter-card"></div>
   <div id="pitch-info"></div>
@@ -92,7 +92,7 @@
         <div id="meter-bar"><div id="meter-sweet"></div><div id="meter-needle"></div></div>
         <div class="meter-label">真ん中の金色で止めると完璧な1球！</div>
       </div>
-      <button id="btn-throw" class="btn swing hidden">🎯 リリース！</button>
+      <button id="btn-throw" class="btn swing hidden" title="Spaceキーでもリリース">🎯 リリース！</button>
       <button id="btn-relief" class="btn sub">🔄 継投</button>
     </div>
     <div id="game-sub-controls">

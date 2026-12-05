@@ -276,7 +276,7 @@ select.sort-sel{background:#0c1a2c;color:#eaf4ff;border:1.5px solid #3f74b5;bord
   *,*::before,*::after{animation-duration:0.01ms !important;animation-iteration-count:1 !important;transition-duration:0.01ms !important}
 }
 /* キーボード操作時のフォーカス表示（H24） */
-button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 #screen-game:has(#cursor-zone:not(.hidden)) #pitch-info{visibility:hidden} /* 標準レイアウト（高さ500px超の横持ち等）でも、投球情報が5行に伸びるとカーソルゾーンと最大約48px重なったため、カーソル表示中は投球情報を退ける（縦持ち・低丈横持ちの既存方式と統一） */
 #cursor-zone:focus-visible{outline:2px solid var(--gold);outline-offset:2px} /* ミートカーソル領域（div）にもフォーカス表示を付け、矢印キーが効く状態か分かるようにする */
 
@@ -390,4 +390,16 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
   #modal-box{padding:18px 16px}
   #modal-title{font-size:21px}
   #toast{top:calc(76px + env(safe-area-inset-top))}
+}
+
+/* IMP39-18: タッチ端末の操作サイズをファイル末尾で再宣言する（IMP38-15 の coarse 44px が、後方の低丈・縦持ちブロックの 32px 再宣言にカスケードで負けていたため。末尾が最終勝ちになる） */
+@media (pointer:coarse){
+  .hud-btn{width:44px;height:44px}
+  .btn.mini{min-height:44px}
+  .pitch-btn{min-height:44px}
+  select.sort-sel{min-height:44px}
+  .aim-cell{height:44px} /* IMP40-12: 狙いコースのセルも44pxにする（IMP39-18の再宣言から漏れ、縦持ち32px・低丈26pxのままだった） */
+  #aim-grid{grid-template-columns:repeat(3,44px)}
+  #btn-idle{min-height:44px} /* IMP40-13 */
+  .scout-line{min-height:44px;display:flex;align-items:center} /* IMP40-13 */
 }
