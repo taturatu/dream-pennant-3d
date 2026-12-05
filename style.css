@@ -1,5 +1,5 @@
-@font-face{font-family:'MPlus';src:url('fonts/mplus-500.ttf');font-weight:500}
-@font-face{font-family:'MPlus';src:url('fonts/mplus-800.ttf');font-weight:800}
+@font-face{font-family:'MPlus';src:url('fonts/mplus-500.ttf');font-weight:500;font-display:swap} /* IMP41-14: フォント到着まで代替フォントで即表示する（初回起動のテキスト不可視を防ぐ。丸ゴシック自体は維持） */
+@font-face{font-family:'MPlus';src:url('fonts/mplus-800.ttf');font-weight:800;font-display:swap} /* IMP41-14 */
 /* ============================================================
    プロスピ風デザインシステム（放送UI：ダークネイビー＋ゴールド）
    テーマは CSS変数に集中管理する

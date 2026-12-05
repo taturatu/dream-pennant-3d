@@ -334,7 +334,7 @@ function newSave(){
   for(let i=0;i<11;i++) players.push(genPlayer('B', i===0?'SR':(i<3?'R':'N')));
   for(let i=0;i<5;i++) players.push(genPlayer('P', i===0?'SR':(i<2?'R':'N')));
   // 主人公：最初から少し強い「あなた」枠
-  players[0].name='小林 タツ'; players[0].skill='サヨナラ男';
+  players[0].name='小林 タツ'; players[0].skill='サヨナラ男'; players[0].hero=true; // IMP41-4: 主人公の識別は名前でなく hero フラグにする（同名の別人が放出・引退から不死化していた）
   const st={year:1,gameNo:1,phase:'season',coins:600,tp:20,fans:1500,stadiumLv:1,
     players,standings:null,career:{wins:0,losses:0,draws:0,titles:0,japan:0,seasons:0,hits:0,hr:0,ks:0,games:0},
     hof:[],ach:[],missions:null,lastIdle:Date.now(),news:['球団創設！ ドリームスターズの長い物語が始まる。'],rival:'山本由伸',hrRace:null,settings:{se:1,crowd:1,mute:false},tutoDone:false,scoutPity:0,
@@ -356,7 +356,7 @@ function save(){try{S.lastSave=Date.now();if(S.news&&S.news.length>30)S.news=S.n
   localStorage.setItem(SAVE_KEY,raw);saveDirty=false;}catch(e){if(!window._saveWarned){window._saveWarned=true;try{toast('⚠ セーブに失敗した。写真データの容量オーバーかも（写真を減らすと直ることがある）',5200);}catch(_){}}}} // ニュースは最新30件にキャップ（セーブ肥大防止）。失敗時は一度だけ警告する（無言で巻き戻る事故を防ぐ）
 function load(){if(loadFrom(false))return true;if(loadFrom(true))return true;
   try{const r1=localStorage.getItem(SAVE_KEY),r2=localStorage.getItem(SAVE_KEY+'_bak');if(r1||r2)localStorage.setItem(SAVE_KEY+'_corrupt',JSON.stringify({main:r1,bak:r2,at:Date.now()}));}catch(_){} // 本体・バックアップ両方の修復に失敗した時だけ初期化する。その際も元データは _corrupt に退避する（従来は修復中の例外1つで新規セーブが本体とバックアップを両方上書きし、復旧手段ごと消えた）
-  S=newSave();S.v2=1;save();return false;}
+  S=newSave();S.v2=1;window._corruptNotice=true;save();return false;} // IMP41-17: 破損退避が起きたことを起動画面で知らせる
 function loadFrom(useBak){
   try{let raw=useBak?localStorage.getItem(SAVE_KEY+'_bak'):localStorage.getItem(SAVE_KEY);if(useBak&&!raw)return false;
   if(raw){try{S=JSON.parse(raw);}catch(_e){ if(useBak)throw _e; // バックアップ側のパース失敗は呼び出し側（初期化前の _corrupt 退避）に任せる
@@ -370,8 +370,8 @@ function loadFrom(useBak){
     S.players.forEach(p=>{['meet','pow','run','def','vel','ctl','brk','sta','lv','exp','age','form','inj'].forEach(k=>{if(typeof p[k]==='string'&&isFinite(p[k]))p[k]=Number(p[k]);}); // 能力値等の数値文字列も数値へ直す
       if(typeof p.name!=='string'||!p.name)p.name=pick(SURNAMES)+' '+pick(FIRSTNAMES); // 名前が非文字列だと nameHash の charCodeAt で例外になり描画系が軒並み落ちた
       if(p.team!=null&&typeof p.team!=='string')delete p.team;
-      if(!p.ss||typeof p.ss!=='object'||Array.isArray(p.ss))p.ss={ab:0,h:0,hr:0,rbi:0,sb:0,sbf:0,ip:0,k:0,er:0,w:0,g:0,l:0,sv:0}; // 型が壊れた ss（文字列等）は初期化する（従来は falsy チェックだけで、truthy な非オブジェクトへの代入が strict モードで例外になり load 全体が落ちた。career 側の型チェックに揃える）
-      ['ab','h','hr','rbi','sb','ip','k','er','w','g','l','sv','sbf'].forEach(k=>{if(typeof p.ss[k]==='string'&&isFinite(p.ss[k]))p.ss[k]=Number(p.ss[k]);if(typeof p.ss[k]!=='number'||!(p.ss[k]>=0)||!isFinite(p.ss[k]))p.ss[k]=0;else p.ss[k]=Math.floor(p.ss[k]);}); // 出場/敗戦/セーブ/盗塁死も旧セーブで欠けていたら0で補う（従来は w までしか修復されず、表示側の ||0 頼みだった） // IMP38-1: ss にも career と同じ isFinite チェックと整数化を入れる（Infinity が >=0 を素通りして防御率0.00固定・投球回Infinity表示になり、小数も「本1.5」と出ていた）
+      if(!p.ss||typeof p.ss!=='object'||Array.isArray(p.ss))p.ss={ab:0,h:0,hr:0,rbi:0,sb:0,sbf:0,ip:0,k:0,er:0,w:0,g:0,l:0,sv:0,pg:0}; // IMP41-11 // 型が壊れた ss（文字列等）は初期化する（従来は falsy チェックだけで、truthy な非オブジェクトへの代入が strict モードで例外になり load 全体が落ちた。career 側の型チェックに揃える）
+      ['ab','h','hr','rbi','sb','ip','k','er','w','g','l','sv','sbf','pg'].forEach(k=>{if(typeof p.ss[k]==='string'&&isFinite(p.ss[k]))p.ss[k]=Number(p.ss[k]);if(typeof p.ss[k]!=='number'||!(p.ss[k]>=0)||!isFinite(p.ss[k]))p.ss[k]=0;else p.ss[k]=Math.floor(p.ss[k]);}); // 出場/敗戦/セーブ/盗塁死も旧セーブで欠けていたら0で補う（従来は w までしか修復されず、表示側の ||0 頼みだった） // IMP38-1: ss にも career と同じ isFinite チェックと整数化を入れる（Infinity が >=0 を素通りして防御率0.00固定・投球回Infinity表示になり、小数も「本1.5」と出ていた）
       if(p.lv==null||!(p.lv>=1))p.lv=1;if(p.exp==null||!(p.exp>=0))p.exp=0;p.lv=Math.min(Math.floor(p.lv),999);p.exp=Math.min(Math.floor(p.exp),1000000); // IMP39-6: 経験値も整数化する（「あと17.3exp」と表示されていた）
       p.name=p.name.slice(0,40); // IMP39-8: 名前は40文字で切る（巨大文字列で nameHash や各所の描画が重くなるのを防ぐ。通常生成の名前は範囲内）
       if(p.ss.h>p.ss.ab)p.ss.h=p.ss.ab;if(p.ss.hr>p.ss.h)p.ss.hr=p.ss.h;if(p.career.h>p.career.ab)p.career.h=p.career.ab;if(p.career.hr>p.career.h)p.career.hr=p.career.h; // IMP39-7: 成績の相互整合（安打≦打数、本塁打≦安打）を今季・通算とも揃える（h>ab のままだと打率ランキングの生比率が 5.000 等になって壊れた）
@@ -408,7 +408,8 @@ function loadFrom(useBak){
       if(!t||typeof t!=='object')return {name:i===0?'ドリームスターズ':(CPU_TEAMS[i-1]?CPU_TEAMS[i-1].name:'チーム'+i),w:0,l:0,d:0};
       if(typeof t.name!=='string'||!t.name)t.name=i===0?'ドリームスターズ':(CPU_TEAMS[i-1]?CPU_TEAMS[i-1].name:'チーム'+i);
       ['w','l','d'].forEach(k=>{if(typeof t[k]==='string'&&isFinite(t[k]))t[k]=Number(t[k]);if(typeof t[k]!=='number'||!(t[k]>=0)||!isFinite(t[k]))t[k]=0;else t[k]=Math.floor(t[k]);});return t;}); // IMP39-6: 勝敗分も整数化する（「3.5勝」「残20.5」と表示されていた）
-    {const _stdNames=['ドリームスターズ'].concat(CPU_TEAMS.map(c=>c.name));S.standings.forEach((t,i)=>{if(!_stdNames.includes(t.name))t.name=_stdNames[i]||('チーム'+i);});} // IMP40-5: 順位表のチーム名は固定6名へ寄せる（文字列なら何でも保持され、巨大名が順位表と変動スナップショットへ入り続けていた）
+    {const _stdNames=['ドリームスターズ'].concat(CPU_TEAMS.map(c=>c.name));S.standings.forEach((t,i)=>{if(!_stdNames.includes(t.name))t.name=_stdNames[i]||('チーム'+i);});}
+    S.standings.forEach(t=>{let over=t.w+t.l+t.d-24;if(over>0){const cd=Math.min(t.d,over);t.d-=cd;over-=cd;const cl=Math.min(t.l,over);t.l-=cl;over-=cl;t.w=Math.max(0,t.w-over);}}); // IMP41-6: 今季順位表は24戦の枠内へ正規化する（w:100 の復元セーブでリーグ優勝・CS進出を横取りできた。削る順は勝率への影響が小さい 分→敗→勝） // IMP40-5: 順位表のチーム名は固定6名へ寄せる（文字列なら何でも保持され、巨大名が順位表と変動スナップショットへ入り続けていた）
     if(!S.career||typeof S.career!=='object')S.career={wins:0,losses:0,draws:0,titles:0,japan:0,seasons:0,hits:0,hr:0,ks:0,games:0};
     ['wins','losses','draws','titles','japan','seasons','hits','hr','ks','games'].forEach(k=>{if(typeof S.career[k]==='string'&&isFinite(S.career[k]))S.career[k]=Number(S.career[k]);if(typeof S.career[k]!=='number'||!(S.career[k]>=0)||!isFinite(S.career[k]))S.career[k]=0;else S.career[k]=Math.floor(S.career[k]);}); // IMP39-6: 球団通算も整数化する // 数値文字列も数値へ直す（文字列のままだと試合終了時の加算が文字列連結になり通算安打等が水増しされた） // 球団通算の数値も修復する（文字列/NaNのままだと通算表示と実績判定が NaN 化していた）
     if(S.coins==null)S.coins=600;if(S.tp==null)S.tp=20;if(S.fans==null)S.fans=1500;
@@ -429,7 +430,7 @@ function loadFrom(useBak){
     S.hof.forEach(h=>{h.name=h.name.slice(0,40); /* IMP40-5 */if(typeof h.note==='string')h.note=h.note.slice(0,120);if(typeof h.year==='string'&&isFinite(h.year))h.year=Number(h.year);if(typeof h.year!=='number'||!(h.year>=1)||!isFinite(h.year))h.year=(typeof S.year==='number'&&isFinite(S.year)&&S.year>=1)?Math.floor(S.year):1;else h.year=Math.floor(h.year);if(typeof h.note!=='string')h.note='';}); // 殿堂の年・ノートも正規化する（年がオブジェクト等だと記録パネルで「[object Object]年に殿堂入り」と表示され、ノートも同様に崩れていた）
     if(S.missions&&Array.isArray(S.missions.list)){ // ミッション要素も検証する（壊れた要素1つで missionAdd が例外になり、試合終了処理が結果モーダル前に止まっていた）
       const _mk=new Set(MISSION_POOL.map(x=>x.key));const _seenK=new Set();const okM=S.missions.list.every(m=>{if(!m||typeof m!=='object'||typeof m.key!=='string'||typeof m.label!=='string'||!(m.target>=1)||!isFinite(m.target))return false;if(!_mk.has(m.key)||_seenK.has(m.key))return false;_seenK.add(m.key);return true;}); // IMP39-4: ミッションの key は実在キーだけ・重複なしにする（未知 key は一生達成できずその日の枠が死に、重複も通っていた）
-      if(!okM)S.missions=null;else S.missions.list.forEach(m=>{if(typeof m.target==='string'&&isFinite(m.target))m.target=Number(m.target);m.target=Math.max(1,Math.floor(m.target));if(typeof m.prog==='string'&&isFinite(m.prog))m.prog=Number(m.prog);if(typeof m.prog!=='number'||!(m.prog>=0)||!isFinite(m.prog))m.prog=0;else m.prog=Math.floor(m.prog);if(typeof m.reward==='string'&&isFinite(m.reward))m.reward=Number(m.reward);if(typeof m.reward!=='number'||!(m.reward>=0)||!isFinite(m.reward))m.reward=100;m.claimed=!!m.claimed;}); // IMP39-4: target/prog も整数化する。prog/target の数値文字列も数値へ直す（文字列のままだと missionAdd の加算が文字列連結になった）。reward も同様に正規化する
+      if(!okM)S.missions=null;else S.missions.list.forEach(m=>{if(typeof m.target==='string'&&isFinite(m.target))m.target=Number(m.target);m.target=Math.max(1,Math.floor(m.target));if(typeof m.prog==='string'&&isFinite(m.prog))m.prog=Number(m.prog);if(typeof m.prog!=='number'||!(m.prog>=0)||!isFinite(m.prog))m.prog=0;else m.prog=Math.floor(m.prog);if(typeof m.reward==='string'&&isFinite(m.reward))m.reward=Number(m.reward);if(typeof m.reward!=='number'||!(m.reward>=0)||!isFinite(m.reward))m.reward=100;m.claimed=!!m.claimed;const _mp=MISSION_POOL.find(x=>x.key===m.key);if(_mp){m.label=_mp.label;m.reward=_mp.reward;m.target=_mp.target;if(m.prog>m.target)m.prog=m.target;}}); // IMP41-3: label/reward/target はプールの正規値へ寄せる（reward に上限がなく、復元セーブの reward:999999999 を1件受け取るだけでコインが上限到達する経済の穴があった。label の巨大文字列も正規化で消える） // IMP39-4: target/prog も整数化する。prog/target の数値文字列も数値へ直す（文字列のままだと missionAdd の加算が文字列連結になった）。reward も同様に正規化する
     }if(!Array.isArray(S.ach))S.ach=[];S.ach=[...new Set(S.ach.filter(a=>typeof a==='string'&&ACHS.some(x=>x.id===a)))]; // IMP39-5: 実績は実在IDだけに絞る（未知IDが残ると未達成なのに「3/12」と件数だけ水増しされた） // 実績IDは文字列だけ＋重複除去（壊れた要素や重複があると「実績 X / 12 達成」の件数が水増しされ、達成済み表示もずれた）
     if(!Array.isArray(S.champYear))S.champYear=[];S.champYear=[...new Set(S.champYear.map(y=>(typeof y==='string'&&isFinite(y))?Number(y):y).filter(y=>typeof y==='number'&&isFinite(y)&&y>=1).map(y=>Math.floor(y)).filter(y=>y<=(typeof S.year==='number'&&isFinite(S.year)?Math.floor(S.year):y)))].sort((a,b)=>a-b).slice(-200); // IMP40-4: 日本一の年は重複排除・未来年除去・昇順・最大200件にする（無制限だと記録パネルに巨大な1行が描画された） // 日本一の年も数値だけに絞る（文字列混入だと記録パネルの「○年目」列挙が崩れ、オブジェクトだと [object Object] になった）
     if(!isFinite(S.lastIdle)||!(S.lastIdle>0))S.lastIdle=Date.now();S.lastIdle=Math.min(Date.now(),Math.max(Date.now()-480*60000,S.lastIdle)); // IMP40-6: 未来の lastIdle は現在へ、過去は8時間分までへ丸める（未来値だと放置収入が永久に貯まらず受け取りからも回復不能だった。1970年値だと満額を再生産できた） // 文字列等の truthy な異常値も直す（従来は ! のみで、非数値だと放置収入が NaN になり受け取りで所持コイン自体が NaN 化していた）
@@ -445,23 +446,35 @@ function loadFrom(useBak){
     {let _pt=0;Object.keys(S.photos).sort((a,b)=>S.photos[b].length-S.photos[a].length).forEach(k=>{_pt+=S.photos[k].length;if(_pt>4200000)delete S.photos[k];});} // IMP39-1: 合計も onPhotoFile の上限（4.2M文字）に揃え、大きい順に削る（恒常的なセーブ失敗を防ぐ） // 写真の値も文字列だけにする（オブジェクト値が混ざると photoOf がそのまま返し、似顔絵 img の src が「[object Object]」になって顔が壊れた）
     // 写真キーの id 化（D5）：在籍選手の名前キー写真を id キーへ移し、名前キーは殿堂表示用に残さない（同名新人への引き継ぎ防止）
     S.players.forEach(p=>{if(p.id!=null&&S.photos[p.name]&&!S.photos['id'+p.id]&&!(S.hof||[]).some(h=>h.name===p.name)){S.photos['id'+p.id]=S.photos[p.name];delete S.photos[p.name];}}); // 殿堂入り選手と同名の現役選手がいる場合、殿堂表示用の名前キー写真は移さない（移すと殿堂の顔が消え、無関係な現役選手が引退選手の写真を引き継いだ）
-    if(!S.settings||typeof S.settings!=='object'||Array.isArray(S.settings))S.settings={se:1,crowd:1,mute:false};if(!(S.scoutPity>=0)||!isFinite(S.scoutPity))S.scoutPity=0;if(typeof S.scoutPity==='number')S.scoutPity=Math.floor(S.scoutPity); // scoutPity も数値修復する（文字列だと天井カウントが文字列連結で壊れた）。小数も整数化する（「天井まであと 12.5 回」表示の防止）。settings の型も検証する（文字列だと S.settings.se=1 の代入が例外になっていた）
-    S.players.forEach(p=>{if(p&&typeof p==='object')p.retired=false;});(S.draftList||[]).forEach(p=>{if(p&&typeof p==='object')p.retired=false;});
+    if(!S.settings||typeof S.settings!=='object'||Array.isArray(S.settings))S.settings={se:1,crowd:1,mute:false};Object.keys(S.settings).forEach(k=>{if(!['se','crowd','speed','mute','vib','fx','telop'].includes(k))delete S.settings[k];}); // IMP41-7: settings の未知サブキーも落とす（IMP40-11 の掃除はトップレベルだけで、巨大な未知サブキーが毎回の保存に残り続けていた）
+    Object.keys(S.photos||{}).forEach(k=>{if(!(/^id\d+$/.test(k)||k.length<=40))delete S.photos[k];}); // IMP41-7: 写真キーも id<数値> 形式か40文字以下の名前キーだけ残す（巨大キー名が無制限に通っていた）
+    if(!(S.scoutPity>=0)||!isFinite(S.scoutPity))S.scoutPity=0;if(typeof S.scoutPity==='number')S.scoutPity=Math.min(30,Math.floor(S.scoutPity)); // IMP41-8: 天井カウントは 0〜30 へ丸める（上限がなく 1000000000 がスカウト画面に生値表示されていた。30到達分は次回抽選で消費される） // scoutPity も数値修復する（文字列だと天井カウントが文字列連結で壊れた）。小数も整数化する（「天井まであと 12.5 回」表示の防止）。settings の型も検証する（文字列だと S.settings.se=1 の代入が例外になっていた）
+    S.players.forEach(p=>{if(p&&typeof p==='object')p.retired=false;});
+    {let _heroes=0;S.players.forEach(p=>{if(p&&p.hero===true){_heroes++;if(_heroes>1)delete p.hero;}});if(_heroes===0){const _h0=S.players.find(p=>p&&p.name==='小林 タツ');if(_h0)_h0.hero=true;}} // IMP41-4: hero は最大1人へ丸め、誰にも無い旧セーブでは名前一致の最初の1人へ付ける（移行）
+    S.players.forEach(p=>{if(p&&typeof p==='object'&&p.hero!==true)delete p.hero;});(S.draftList||[]).forEach(p=>{if(p&&typeof p==='object')delete p.hero;}); // IMP41-4: hero は boolean true 以外を落とす（候補側の混入も除く）(S.draftList||[]).forEach(p=>{if(p&&typeof p==='object')p.retired=false;});
     if(S.streak!=null&&(!S.streak||typeof S.streak!=='object'||!['W','L'].includes(S.streak.t)||!(S.streak.n>=1)||!isFinite(S.streak.n)))S.streak=null; // 連勝/連敗の形が壊れている旧セーブは捨てる（残すと試合終了時の n+1 が NaN 化して二度と直らなかった）
     if(S.streak)S.streak.n=Math.floor(S.streak.n); // 連勝数は整数に丸める（2.5 のような小数が残ると「2.5連勝中」と表示された）
     if(S.prevRankSnap!=null){if(!Array.isArray(S.prevRankSnap))delete S.prevRankSnap;else S.prevRankSnap=S.prevRankSnap.filter(n=>typeof n==='string');} // 前節順位スナップショットも検証する（文字列でない配列だと indexOf が常時 -1 で順位変動マークが二度と出なかった）
     if(S.idleAccrued==null)S.idleAccrued=0;if(typeof S.idleAccrued==='string'&&isFinite(S.idleAccrued))S.idleAccrued=Number(S.idleAccrued);if(typeof S.idleAccrued!=='number'||!(S.idleAccrued>=0)||!isFinite(S.idleAccrued))S.idleAccrued=0;else S.idleAccrued=Math.min(99999999,Math.floor(S.idleAccrued));if(S.idleBankMins==null)S.idleBankMins=0;if(typeof S.idleBankMins==='string'&&isFinite(S.idleBankMins))S.idleBankMins=Number(S.idleBankMins);if(typeof S.idleBankMins!=='number'||!(S.idleBankMins>=0)||!isFinite(S.idleBankMins))S.idleBankMins=0;else S.idleBankMins=Math.min(480,S.idleBankMins); // IMP40-7: 放置収入の確定額・確定分の正規化
     if(S.matchLive){ // IMP40-3: 前回セッションで試合が終わらずに閉じられた形跡があれば、その試合を敗戦として精算する（リロードで負け試合を取り消せた）
       const ml=S.matchLive;delete S.matchLive;
-      if(ml&&typeof ml==='object'&&ml.phase===S.phase&&ml.year===S.year){
+      if(ml&&typeof ml==='object'&&ml.phase===S.phase&&ml.year===S.year&&(typeof ml.gameNo!=='number'||ml.gameNo===S.gameNo)){ // IMP41-2: gameNo も照合する（復元で持ち込まれた無関係な matchLive で敗戦が付いていた）
         if(S.standings&&S.standings[0])S.standings[0].l++;
         if(S.career){S.career.games++;S.career.losses++;}
         S.streak=(S.streak&&S.streak.t==='L')?{t:'L',n:S.streak.n+1}:{t:'L',n:1};
-        if(ml.phase==='season'){S.gameNo=Math.min(25,S.gameNo+1);}
+        if(ml.phase==='season'){ // IMP41-2: 通常の finishMatch と揃え、相手の勝ち星と他球団のシミュも付ける（順位表の総勝数≠総敗数が恒常化していた）
+          const oi=1+((S.gameNo-1)%CPU_TEAMS.length);if(S.standings[oi])S.standings[oi].w++;
+          try{simOtherGames(oi);}catch(_){}
+          S.gameNo++;
+          if(S.gameNo>24){try{seasonEndProcess();}catch(_){}}
+        }else if(ml.phase==='cs'||ml.phase==='js'){ // IMP41-2: 短期決戦の途中終了は敗退としてオフシーズンへ進める（従来は敗戦記録だけで phase が残り、勝つまで無限に再挑戦できた）
+          S.news.unshift(ml.phase==='cs'?'⚠ クライマックスは途中で終了したため敗退扱いになった。':'⚠ 日本シリーズは途中で終了したため敗退扱いになった。');
+          try{offseasonStart();}catch(_){}
+        }
         S.news.unshift('⚠ 前回の試合は途中で終了したため、敗戦として記録した。');
       }
     }
-    {const _known=new Set(['year','gameNo','phase','coins','tp','fans','stadiumLv','players','standings','career','hof','ach','missions','lastIdle','news','rival','hrRace','settings','tutoDone','scoutPity','champYear','photos','nextOpp','streak','prevRankSnap','_sort','_rosterFilter','_rosterTab','_rosterQuery','lastSave','v2','idleAccrued','idleBankMins','matchLive','tutoBat','campYear','tradeYear','draftList','_fireworks','_night','_fireworksSpin']);Object.keys(S).forEach(k=>{if(!_known.has(k))delete S[k];});} // IMP40-11/20: 未知のトップレベルキーは落とす（復元で混入した巨大キーが毎回の保存に含まれ続け quota を圧迫していた。playoff 等のデッドキーもここで落ちる）
+    {const _known=new Set(['year','gameNo','phase','coins','tp','fans','stadiumLv','players','standings','career','hof','ach','missions','lastIdle','news','rival','hrRace','settings','tutoDone','scoutPity','champYear','photos','nextOpp','streak','prevRankSnap','_sort','_rosterFilter','_rosterTab','_rosterQuery','lastSave','v2','idleAccrued','idleBankMins','matchLive','tutoBat','tutoDef','campYear','tradeYear','draftList','_fireworks','_night','_fireworksSpin']);Object.keys(S).forEach(k=>{if(!_known.has(k))delete S[k];});} // IMP40-11/20: 未知のトップレベルキーは落とす（復元で混入した巨大キーが毎回の保存に含まれ続け quota を圧迫していた。playoff 等のデッドキーもここで落ちる）
     if(S._sort!=null&&!['ovr','lv','age','hr','form','pos','season'].includes(S._sort))delete S._sort; // IMP35-1: 'season'（今季成績順）も正規値に含める // 並び替えキーの不正値は捨てる（残すと選手一覧のセレクト表示と実際の並びが食い違った）
     if(S._rosterFilter!=null&&!['all','LEGEND','SSR','SR','R','N','inj','real'].includes(S._rosterFilter))delete S._rosterFilter; // 絞り込みの不正値は捨てる（未知の値はレア度一致として扱われ全選手が空表示になり、select表示の「絞り込みなし」と食い違った）
     if(S._rosterTab!=null&&!['all','B','P'].includes(S._rosterTab))delete S._rosterTab; // タブの不正値は捨てる（残すと3ボタンとも未選択になり、空セクションの理由文も出なかった）
@@ -470,7 +483,7 @@ function loadFrom(useBak){
     if(S.nextOpp!=null){const no=S.nextOpp;const o=no&&no.opp;const okN=!!(no&&typeof no==='object'&&typeof no.key==='string'&&(typeof no.label==='string'&&/^(シーズン第\d+戦|クライマックス・ファイナル|日本シリーズ改め 世界一決定戦)$/.test(no.label))&&(no.oppDef==null||(typeof no.oppDef==='object'&&!Array.isArray(no.oppDef)&&typeof no.oppDef.name==='string'&&typeof no.oppDef.short==='string'&&typeof no.oppDef.color==='number'&&isFinite(no.oppDef.color)&&(no.oppDef.realTeam==null||typeof no.oppDef.realTeam==='string'))) /* IMP40-1/2 */&&o&&typeof o==='object'&&Array.isArray(o.batters)&&o.batters.length===9&&o.batters.every(b=>b&&typeof b==='object'&&typeof b.name==='string'&&(typeof b.id==='string'||(typeof b.id==='number'&&isFinite(b.id)))&&['meet','pow','run','def'].every(k=>isFinite(b[k])&&b[k]>=0&&b[k]<=99)&&['捕手','一塁','二塁','三塁','遊撃','左翼','中堅','右翼','投手','DH','控え'].includes(b.pos)&&(b.skill==null||SKILLS.includes(b.skill)||b.skill==='二刀流'||b.skill==='お化けフォーク'))&&typeof o.name==='string'&&typeof o.short==='string'&&(o.fieldAssign==null||(typeof o.fieldAssign==='object'&&!Array.isArray(o.fieldAssign)))&&o.pitcher&&typeof o.pitcher==='object'&&typeof o.pitcher.name==='string'&&(o.pitcher.skill==null||SKILLS.includes(o.pitcher.skill)||o.pitcher.skill==='二刀流'||o.pitcher.skill==='お化けフォーク')&&['vel','ctl','brk','sta'].every(k=>isFinite(o.pitcher[k])&&o.pitcher[k]>=0&&o.pitcher[k]<=99)&&(isFinite(o.str)&&o.str>=20&&o.str<=120)); /* IMP40-2: 総合力は生成範囲（20〜120）だけ通す（範囲なしだと報酬倍率が爆発した） */if(okN)_nextOppCache=no;else S.nextOpp=null;} // IMP38-3: 次戦相手の検証を打者の能力値・守備位置・特技、チーム名/略称、守備配置マップまで広げる（従来は名前だけで、壊れた能力値が試合中の打撃判定を NaN 化していた。1つでも欠けたらキャッシュを捨てて再生成に倒す） // IMP36-3: 次戦相手キャッシュは中身（打線9人の名前・先発の能力値・総合力）まで検証する（外形だけだと batters:[] 等が通って試合開始直後に例外になった） // 次戦相手の生成済みキャッシュを復元する（形が壊れていたら捨てて再生成に任せる）
     ['se','crowd'].forEach(k=>{if(typeof S.settings[k]==='string'&&S.settings[k].trim()!==''&&isFinite(S.settings[k]))S.settings[k]=Number(S.settings[k]);}); // 音量の数値文字列も数値へ直す（範囲チェックは文字列でも素通りするが、volMul の戻りが文字列になり音量計算が文字列連結側に倒れる経路があった）
     if(!(S.settings.se>=0&&S.settings.se<=1))S.settings.se=1;if(!(S.settings.crowd>=0&&S.settings.crowd<=1))S.settings.crowd=1;
-    if(!(S.settings.speed>=1&&S.settings.speed<=3)||!isFinite(S.settings.speed))S.settings.speed=1;else S.settings.speed=Math.round(S.settings.speed);S.settings.mute=!!S.settings.mute;S.settings.vib=S.settings.vib!==false;S.tutoDone=S.tutoDone===true; // IMP38-14: 振動設定も正規化する（未設定は ON 扱い、明示 false の時だけ OFF） // IMP37-4: チュートリアル済みフラグは boolean の true の時だけ済み扱いにする（!! 変換では文字列 'false' も truthy で true 化し、初回ガイドが二度と出なかった。本物でない値は「未済」に倒して出し直す）
+    if(!(S.settings.speed>=1&&S.settings.speed<=3)||!isFinite(S.settings.speed))S.settings.speed=1;else S.settings.speed=Math.round(S.settings.speed);S.settings.mute=!!S.settings.mute;S.settings.vib=S.settings.vib!==false;S.tutoDone=S.tutoDone===true;S.tutoBat=S.tutoBat===true;S.tutoDef=S.tutoDef===true;if(S.tutoBat&&S.tutoDef)S.tutoDone=true; // IMP41-1: tutoBat/tutoDef も tutoDone と同じ厳密な真偽正規化をする（IMP40-11の既知キー集合から tutoDef が漏れて load のたびに削除され、守備チュートリアルが出直し続け tutoDone も立たなかった） // IMP38-14: 振動設定も正規化する（未設定は ON 扱い、明示 false の時だけ OFF） // IMP37-4: チュートリアル済みフラグは boolean の true の時だけ済み扱いにする（!! 変換では文字列 'false' も truthy で true 化し、初回ガイドが二度と出なかった。本物でない値は「未済」に倒して出し直す）
     if(!S.v2){ // v2移行：順位表のチーム名を実在チームへ差し替え（勝敗は引き継ぐ）
       if(S.standings)CPU_TEAMS.forEach((t,i)=>{if(S.standings[i+1])S.standings[i+1].name=t.name;});
       S.v2=1;setTimeout(()=>save(),500);
@@ -519,7 +532,7 @@ function popupN(txt,color){const d=document.createElement('div');d.className='po
   d.style.left=(38+Math.random()*24)+'%';d.style.top='30%';document.body.appendChild(d);setTimeout(()=>d.remove(),1300);}
 function flash(){try{if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;}catch(e){}const f=$('flash');f.style.opacity=0.85;setTimeout(()=>f.style.opacity=0,130);} // IMP35-10: 視差低減設定では画面全体の白フラッシュを出さない（CSSアニメーション側は既に止まるが、JS駆動のフラッシュだけ残っていた）
 function toast(msg,ms){const t=$('toast');t.textContent=msg;t.classList.remove('hidden');clearTimeout(t._h);const dur=ms||clamp(2400+Math.max(0,msg.length-18)*110,2400,8000);t._h=setTimeout(()=>t.classList.add('hidden'),dur);} // 長いメッセージ（キャンプ結果等）は文字数に応じて表示時間を延ばす
-function banner(msg,ms){const b=$('big-banner');b.textContent=msg;b.classList.remove('hidden');if(reducedMotion()){b.style.animation='none';clearTimeout(b._h);b._h=setTimeout(()=>b.classList.add('hidden'),ms||1700);return;}b.style.animation='none';void b.offsetWidth;b.style.animation='';clearTimeout(b._h);b._h=setTimeout(()=>b.classList.add('hidden'),ms||1700);} // IMP38-14: 動きを減らす設定ではバナーのアニメーションを付けず即時表示にする
+function banner(msg,ms){if(typeof S!=='undefined'&&S&&S.settings&&S.settings.telop===false)return; /* IMP41-16: テロップOFF設定 */ const b=$('big-banner');b.textContent=msg;b.classList.remove('hidden');if(reducedMotion()){b.style.animation='none';clearTimeout(b._h);b._h=setTimeout(()=>b.classList.add('hidden'),ms||1700);return;}b.style.animation='none';void b.offsetWidth;b.style.animation='';clearTimeout(b._h);b._h=setTimeout(()=>b.classList.add('hidden'),ms||1700);} // IMP38-14: 動きを減らす設定ではバナーのアニメーションを付けず即時表示にする
 function later(fn,ms){setTimeout(fn,Math.max(60,ms/speedMul));} // 試合の演出テンポは速度設定（×1/×2/×4）に連動させる（D9：待ち時間だけが実時間固定だった不整合）
 let modalCb=null;
 let modalReturnFocus=null,panelReturnFocus=null; // モーダル/パネルを閉じた時に呼び出し元へフォーカスを戻す（従来は閉じるたびにフォーカス位置が消えた）
@@ -1100,7 +1113,7 @@ function refreshHUD(){
   $('hud-coins').textContent=fmt(S.coins);$('hud-tp').textContent=fmt(S.tp);$('hud-fans').textContent=fmt(S.fans);
   $('hud-season').textContent=S.year+'年目　'+(S.phase==='season'?('シーズン第'+S.gameNo+'戦 / 24'):S.phase==='cs'?'クライマックス':S.phase==='js'?'日本シリーズ':S.phase==='draft'?'ドラフト会議':'オフシーズン')+((S.standings&&S.standings.some(t=>(t.w+t.l+t.d)>0))?'　順位:'+myRank()+'位':'　順位:開幕前'); // 全チーム0試合の開幕前は順位が無意味（並び順で1位に見えた）ため「開幕前」と出す
   $('hud-team').textContent='⚾ ドリームスターズ（'+S.year+'年目）';
-  $('home-record-line').textContent='通算 '+S.career.wins+'勝'+S.career.losses+'敗 / リーグ優勝 '+S.career.titles+'回 / 日本一 '+S.career.japan+'回 / 球場Lv'+S.stadiumLv+' '+STADIUM_NAMES[S.stadiumLv-1]+' / 殿堂 '+S.hof.length+'人';
+  $('home-record-line').textContent='通算 '+fmt(S.career.wins)+'勝'+fmt(S.career.losses)+'敗 / リーグ優勝 '+fmt(S.career.titles)+'回 / 日本一 '+fmt(S.career.japan)+'回 / 球場Lv'+S.stadiumLv+' '+STADIUM_NAMES[S.stadiumLv-1]+' / 殿堂 '+fmt(S.hof.length)+'人'; // IMP41-12: ホーム通算ラインも fmt で桁区切りに揃える
   const stadSub=$('stadium-sub');if(stadSub)stadSub.textContent='Lv'+S.stadiumLv+' '+STADIUM_NAMES[S.stadiumLv-1];
   $('play-sub').textContent=nextMatchLabel();
   const idleMins=Math.min(480,((typeof S.idleBankMins==='number'&&isFinite(S.idleBankMins))?S.idleBankMins:0)+clamp((Date.now()-S.lastIdle)/60000,0,480)); // IMP40-7: 確定済みの分数も蓄積表示に含める // IMP35-6: 蓄積時間（何分ぶん貯まったか）も併記する（従来は金額と毎分レートだけで、上限8時間まであとどれだけ放置できるか分からなかった）
@@ -1131,7 +1144,7 @@ function showHome(){
     else if(S.phase==='draft')hn.innerHTML='🌱 ドラフト会議が待っている。新戦力を迎えよう。';
     else hn.innerHTML='📅 オフシーズン処理を進めると来季が始まる。';
   }catch(e){hn.textContent='';}}
-  if(S._fireworks){S._fireworks=false;S._fireworksSpin=true;setTimeout(()=>{if(!M||M.finished)launchFireworks();},500);setTimeout(()=>{S._fireworksSpin=false;},9000);} // 勝利の花火（PayPayドーム名物）。ホーム帰還直後に次の試合を始めた場合は打ち上げない（花火と効果音が次試合の冒頭に割り込んでいた）
+  if(S._fireworks){S._fireworks=false;if(S.settings&&S.settings.fx===false){/* IMP41-16: 花火OFF設定では打ち上げない */}else{S._fireworksSpin=true;setTimeout(()=>{if(!M||M.finished)launchFireworks();},500);setTimeout(()=>{S._fireworksSpin=false;},9000);}} // 勝利の花火（PayPayドーム名物）。ホーム帰還直後に次の試合を始めた場合は打ち上げない（花火と効果音が次試合の冒頭に割り込んでいた）
 }
 let curPanelTitle='';
 function openPanel(title,html){if($('screen-panel').classList.contains('hidden'))panelReturnFocus=document.activeElement||null;curPanelTitle=title;const pb=$('panel-body');const wasHidden=$('screen-panel').classList.contains('hidden');const keep=!wasHidden?pb.scrollTop:0;$('panel-title').innerHTML=title;pb.innerHTML=html;$('screen-panel').classList.remove('hidden');if(keep)pb.scrollTop=keep;if(wasHidden){const cb2=$('btn-panel-close');if(cb2){try{cb2.focus({preventScroll:true});}catch(e){}}}} // 再描画でスクロール位置を保持する（H14：長い一覧で毎回先頭に戻らない）。新規に開いた時だけ閉じるボタンへ初期フォーカスを移す（再描画のたびに奪わない）
@@ -1159,9 +1172,9 @@ function avgText(p){ // 打率表記：10割は「1.000」、それ以外は「.
 function ipText(ip){ // 投球回（アウト数保持）を野球表記に：5アウト=1.2
   return Math.floor(ip/3)+((ip%3)?'.'+(ip%3):'');
 }
+function eraOf(p){if(!p||!p.ss||!p.ss.ip)return null;return p.ss.er*9/(p.ss.ip/3);} // IMP41-9: 防御率の共通計算。分母の Math.max(1,…) クランプを外した（1回未満の投手が過小表示されていた。ip=0 は null で呼び出し側が除外する）
 function eraText(p){ // 防御率表記：投球回0は「--」
-  if(!p.ss||!p.ss.ip)return '--';
-  return (p.ss.er*9/Math.max(1,p.ss.ip/3)).toFixed(2);
+  const e=eraOf(p);return e==null?'--':e.toFixed(2);
 }
 function statHtml(p){
   if(p.kind==='P')return '球速'+p.vel+' 制球'+p.ctl+' 変化'+p.brk+' 体力'+p.sta;
@@ -1233,7 +1246,7 @@ function renderSeason(){
      cleanRace(); // 加入後にレース側へ残った別人格を除く（C9）
      const mineList=S.players.filter(pl=>pl.kind==='B'&&pl.ss.hr>0).sort((a,b)=>b.ss.hr-a.ss.hr).slice(0,2); // 自軍はトップ2までレースに載せる（従来は1位だけだった）
      const mineNames=new Set(mineList.map(m=>m.name));
-     const race=S.hrRace.filter(r=>!mineNames.has(r.name)).concat(mineList.map(m=>({name:m.name+'（自軍）',hr:m.ss.hr}))).sort((a,b)=>b.hr-a.hr).slice(0,5);
+     const race=S.hrRace.filter(r=>!(mineNames.has(r.name)&&!r.team)).concat(mineList.map(m=>({name:m.name+'（自軍）',hr:m.ss.hr}))).sort((a,b)=>b.hr-a.hr).slice(0,5); // IMP41-13: 除外は名前＋球団で判定する（同名の他球団レーサーが名前だけで消えていた。球団付きの要素は自軍の同名選手とは別人）
      if(!race.length||race[0].hr<=0)return '<h3 style="margin-top:10px">⚾ 本塁打王レース</h3><p class="small">まだ今季の本塁打は出ていない。最初の1本を打つのは誰だ？</p>'; // 全員0本の間は架空の順位を並べない
      return '<h3 style="margin-top:10px">⚾ 本塁打王レース</h3>'+race.map((r,i)=>'<div class="card"><span class="pos-chip p'+(i+1)+'">'+(i+1)+'</span> '+esc(r.name)+(r.team?' <span class="small">（'+esc(r.team)+'）</span>':'')+' — <b>'+Math.floor(r.hr||0)+'本</b></div>').join('');})()+ // IMP38-11: レース行に所属チームも併記する（データ側は名前+球団で同一性判定しているのに表示だけ球団が落ち、同名の別球団選手を区別できなかった） // レース名（自軍選手名を含む）も esc する（記録パネルと揃える）。本数は表示側でも整数化する（load 正規化を通らない経路でも小数・NaN を出さない）
    (()=>{if(S.phase==='draft'||S.phase==='off')return '';const oi=nextOppInfo();const od=oi.oppDef;const opp=oi.opp;const tp=opp.pitcher;const ms=myStarter();const oIdx=sorted.findIndex(x=>x.t.name===od.name);return '<div class="card" style="margin-top:10px">🔍 次戦プレビュー<br>相手：<b>'+esc(od.name)+'</b>（総合力 '+opp.str+(oIdx>=0&&!noGames?'・現在'+(oIdx+1)+'位':'')+'）<br>相手先発：<b>'+esc(tp.name)+'</b>（球速目安 約'+Math.round(118+tp.vel*0.42)+'km/h）'+(opp.reliever?'<br>相手控え投手：<b>'+esc(opp.reliever.name)+'</b>（球速目安 約'+Math.round(118+opp.reliever.vel*0.42)+'km/h）':'')+'<br>自軍先発予定：<b>'+(ms?esc(ms.name):'未定')+'</b>'+(ms?'（投手総合'+pitOverall(ms)+'）':'')+'<br><span class="small">※プレビューと実際の試合は同じ相手チーム（生成は次の1試合分を固定）</span></div>';})()+ // プレビューは実試合と同一のキャッシュ済みチームを使う（A9改：生成し直すと控えのランダム補充で数字が毎回変わった）。自軍先発予定（N4）と相手の現在順位（N66）も出す。選手名は esc する（他画面と揃える） // IMP38-10: プレビューは CS/JS でも出す（従来はレギュラーシーズンだけで、短期決戦ではシーズン画面から次戦相手が消えた。ホーム帯の IMP37-10 と揃える）
@@ -1269,7 +1282,7 @@ function doCampExec(){
 }
 function doTrade(){
   if(S.tradeYear===S.year){toast('トレードは年1回まで');return;}
-  const bench=S.players.filter(pl=>pl.kind==='B'&&!pl.real&&pl.name!=='小林 タツ').sort((a,b)=>overall(a)-overall(b))[0]; // 実在選手と主人公は放出しない
+  const bench=S.players.filter(pl=>pl.kind==='B'&&!pl.real&&pl.hero!==true).sort((a,b)=>overall(a)-overall(b))[0]; // 実在選手と主人公は放出しない
   const owned=new Set(S.players.filter(pl=>pl.real).map(pl=>pl.name+'|'+pl.team));
   const pool=REAL_PLAYERS.filter(r=>!owned.has(r.name+'|'+r.team)&&(r.pos==='投手'?S.players.filter(x=>x.kind==='P').length<16:S.players.filter(x=>x.kind==='B').length-1<32)); // 打者枠は放出で1つ空く前提で判定する（放出前の満杯判定だと、空くはずの枠を獲得に使えなかった） // 確認モーダルの候補数も実行時（execTrade）と同一条件にする（従来は野手だけで数えていて、投手含む実行プールより少なく表示されていた）。重複判定は名前+球団
   if(!bench||!pool.length){toast('トレード相手が見つからない');return;}
@@ -1279,9 +1292,9 @@ function doTrade(){
   $('modal-body').innerHTML+='<div class="flexrow" style="justify-content:center;margin-top:6px"><button class="btn gold" onclick="execTrade()">🔁 トレードを実行</button></div>';
 }
 function execTrade(){
-  closeModal();
+  closeModal();settleIdle(); // IMP41-5: トレードで選手集合が変わる前に旧レート確定
   if(S.tradeYear===S.year)return;
-  const bench=S.players.filter(pl=>pl.kind==='B'&&!pl.real&&pl.name!=='小林 タツ').sort((a,b)=>overall(a)-overall(b))[0];
+  const bench=S.players.filter(pl=>pl.kind==='B'&&!pl.real&&pl.hero!==true).sort((a,b)=>overall(a)-overall(b))[0];
   const owned=new Set(S.players.filter(pl=>pl.real).map(pl=>pl.name+'|'+pl.team));
   const pool=REAL_PLAYERS.filter(r=>!owned.has(r.name+'|'+r.team)&&(r.pos==='投手'?S.players.filter(x=>x.kind==='P').length<16:S.players.filter(x=>x.kind==='B').length-1<32)); // 打者枠は放出で1つ空く前提で判定する（放出前の満杯判定だと、空くはずの枠を獲得に使えなかった） // 投手も獲得候補に（N5：従来は野手のみ）。種別の登録枠に空きがある候補だけ
   if(!bench||!pool.length){toast('トレード相手が見つからない');return;}
@@ -1299,7 +1312,7 @@ function renderRoster(){
   let ps=applyF(sortPlayers(S.players.filter(p=>p.kind==='P')));
   const tab=S._rosterTab||'all';
   const campable=S.players.some(pl=>pl.age<=26&&!(pl.inj>0)); // キャンプ対象（26歳以下・故障中を除く）がいなければボタンも無効にする（押してトーストで終わる食い違いの解消）
-  const tradeBench=S.players.filter(pl=>pl.kind==='B'&&!pl.real&&pl.name!=='小林 タツ').length>0;
+  const tradeBench=S.players.filter(pl=>pl.kind==='B'&&!pl.real&&pl.hero!==true).length>0;
   const tradeOwned=new Set(S.players.filter(pl=>pl.real).map(pl=>pl.name+'|'+pl.team));
   const tradePool=REAL_PLAYERS.some(r=>!tradeOwned.has(r.name+'|'+r.team)&&(r.pos==='投手'?S.players.filter(x=>x.kind==='P').length<16:S.players.filter(x=>x.kind==='B').length-1<32));
   const tradeable=tradeBench&&tradePool;
@@ -1319,12 +1332,12 @@ function renderRoster(){
 }
 function rosterExtra(p){ // 選手一覧のカード用ボタン（特訓＋戦力外）
   let h=' <button class="btn mini" onclick="trainMenu('+p.id+')">特訓</button>';
-  if(!p.real&&p.name!=='小林 タツ')h+=' <button class="btn mini sub" onclick="releasePlayer('+p.id+')">戦力外</button>';
+  if(!p.real&&p.hero!==true)h+=' <button class="btn mini sub" onclick="releasePlayer('+p.id+')">戦力外</button>';
   return h;
 }
 function releasePlayer(pid){ // 選手リリース（D1）：枠を空ける手段。主人公と実在選手は対象外
   const p=S.players.find(x=>x.id===pid);if(!p)return;
-  if(p.name==='小林 タツ'){toast('主人公は放出できない');return;}
+  if(p.hero===true){toast('主人公は放出できない');return;} // IMP41-4
   if(p.real){toast('実在選手は放出できない（トレードは年1回・放出は自軍の控え野手のみ、獲得は投手も対象）');return;}
   const sameKind=S.players.filter(x=>x.kind===p.kind).length;
   if(sameKind<=1){toast('その種別は最後の1人なので放出できない');return;}
@@ -1333,8 +1346,8 @@ function releasePlayer(pid){ // 選手リリース（D1）：枠を空ける手�
   modal('📋 戦力外の確認','<div class="center">'+esc(p.name)+'（'+p.pos+'・総合'+overall(p)+'）を戦力外にする？<br>この操作は取り消せない。登録枠が1つ空く。<br><br><button class="btn danger" onclick="doRelease('+p.id+')">戦力外にする</button></div>',null,'やめておく'); // ネイティブconfirmでなくゲーム内モーダルで確認（H15の統一。WebView/テスト環境でも止まらない）
 }
 function doRelease(pid){
-  closeModal();
-  const p=S.players.find(x=>x.id===pid);if(!p||p.name==='小林 タツ'||p.real)return;
+  closeModal();settleIdle(); // IMP41-5: 選手集合が変わる前に旧レートで放置分を確定する（SSR/LEGEND 放出後も旧レートで遡及計算されていた）
+  const p=S.players.find(x=>x.id===pid);if(!p||p.hero===true||p.real)return; // IMP41-4
   if(S.players.filter(x=>x.kind===p.kind).length<=1)return;
   if(p.kind==='B'&&S.players.filter(x=>x.kind==='B').length<=9)return; // 実行側にも下限ガード（確認表示後に編成が変わっていても安全に）
   if(p.kind==='P'&&S.players.filter(x=>x.kind==='P').length<=2)return;
@@ -1354,7 +1367,7 @@ function trainMenu(pid){
    '<div class="card"><b>🎯 セット特訓（5TP）</b><br><span class="small">2つの能力を同時に +2 伸ばす、お得な組み合わせ練習。</span><div class="flexrow" style="margin-top:5px">'+setDefs.map(sd=>'<button class="btn mini" onclick="doTrainSet('+pid+',\''+sd[0]+'\')"'+(S.tp<5||p.inj>0||(TRAIN_SETS[sd[0]]||[]).every(k=>p[k]>=99)?' disabled':'')+'>'+sd[1]+'</button>').join('')+'</div></div>'+
    '<div class="card"><b>🌈 総合特訓（8TP）</b><br><span class="small">全能力を +1 ずつ底上げ。弱点を作らない万能型の仕上げに。</span><br><button class="btn mini gold" onclick="doTrainAll('+pid+')"'+(S.tp<8||p.inj>0?' disabled':'')+'>総合特訓する</button></div>'+
    '<div class="card"><b>🔥 覚醒特訓（5TP）</b><br><span class="small">1能力に集中特訓。成功率65%で <b>+6〜9</b> の大ジャンプ、失敗でも +1 は保証。</span><div class="flexrow" style="margin-top:5px">'+stats.map(s=>'<button class="btn mini danger" onclick="doTrainAwake('+pid+',\''+s[0]+'\')"'+(S.tp<5||p.inj>0||p[s[0]]>=99?' disabled':'')+'>'+s[1]+' 覚醒</button>').join('')+'</div></div>';
-  openPanel('💪 特訓：'+esc(p.name),'<p>TP: '+S.tp+'（通常特訓 1回 3TP）</p>'+(p.inj>0?'<p class="small">🩹 故障中（あと'+p.inj+'試合）は特訓できない</p>':'')+stats.map(s=>{const v=p[s[0]];return '<div class="card"><b>'+s[1]+'</b> 現在 '+v+' <span class="statbar"><i style="width:'+clamp(v,0,100)+'%"></i></span> '+(v>=99?'<span class="small">👑 MAX（これ以上上がらない）</span>':((v>=95?'<span class="small">あと'+(99-v)+'でMAX！</span> ':'')+'<button class="btn mini gold" onclick="doTrain('+pid+',\''+s[0]+'\')"'+(S.tp<3||p.inj>0||v>=99?' disabled':'')+'>+特訓</button>'))+'</div>';}).join('')+special+'<button class="btn mini" onclick="renderRoster()">← 選手一覧へ</button>');
+  openPanel('💪 特訓：'+esc(p.name),'<p>TP: '+fmt(S.tp)+'（通常特訓 1回 3TP）</p>'+(p.inj>0?'<p class="small">🩹 故障中（あと'+p.inj+'試合）は特訓できない</p>':'')+stats.map(s=>{const v=p[s[0]];return '<div class="card"><b>'+s[1]+'</b> 現在 '+v+' <span class="statbar"><i style="width:'+clamp(v,0,100)+'%"></i></span> '+(v>=99?'<span class="small">👑 MAX（これ以上上がらない）</span>':((v>=95?'<span class="small">あと'+(99-v)+'でMAX！</span> ':'')+'<button class="btn mini gold" onclick="doTrain('+pid+',\''+s[0]+'\')"'+(S.tp<3||p.inj>0||v>=99?' disabled':'')+'>+特訓</button>'))+'</div>';}).join('')+special+'<button class="btn mini" onclick="renderRoster()">← 選手一覧へ</button>');
 }
 const TRAIN_SETS={bat1:['meet','pow'],bat2:['run','def'],pit1:['vel','ctl'],pit2:['brk','sta']}; // セット特訓の対象能力
 function trainGuard(p,cost){ // 特訓共通ガード（故障・TP）
@@ -1451,7 +1464,7 @@ function renderScout(resultHtml){
    '<p>新しい選手を発掘する。確率は N 45% / R 30% / SR 17% / SSR 6.5% / <span class="rarity-LEGEND">LEGEND 1.5%</span>。<br>登録枠は打者32人・投手16人まで。枠がいっぱいの選手は加入せず、代わりにTP+5が入る。<br>現在の登録：打者 '+S.players.filter(p=>p.kind==='B').length+'/32 ・ 投手 '+S.players.filter(p=>p.kind==='P').length+'/16<br>📷 選手カードの「写真を設定」から、自分のスマホにある実写真をその選手の顔写真にできます（写真は端末の中だけに保存され、外に送られません）。</p>'+
    '<div class="flexrow"><button class="btn gold big" onclick="doScout()"'+(S.coins<300?' disabled':'')+'>🔍 スカウトする（300）</button><button class="btn gold big" onclick="doScout10()"'+(S.coins<2700?' disabled':'')+'>🔍 10連（2700・1回分お得）</button><span>所持コイン: '+fmt(S.coins)+' ・ 所持TP: '+fmt(S.tp)+'</span></div>'+ // IMP37-8: 枠満杯変換で貯まるTPの残高もスカウト画面で見えるようにする（従来はHUDまで戻らないと分からなかった）
    (S.coins<300?'<p class="small">あと '+fmt(300-S.coins)+' コインでスカウトできる</p>':S.coins<2700?'<p class="small">10連まであと '+fmt(2700-S.coins)+' コイン</p>':'')+
-   '<p class="small">🎰 天井まであと '+Math.max(0,30-(S.scoutPity||0))+' 回（30回でSSR以上確定・10連でもカウント） <span class="statbar"><i style="width:'+Math.round(clamp(S.scoutPity||0,0,30)/30*100)+'%"></i></span> 現在 '+(S.scoutPity||0)+' 回</p>'+ // IMP35-3: 天井までの進捗をバーでも出す（数字だけだと残り回数の遠さが掴みにくかった）。復元セーブ等で scoutPity が30を超えていても「あと-5回」のような負数表示にしない
+   '<p class="small">🎰 天井まであと '+Math.max(0,30-(S.scoutPity||0))+' 回（30回でSSR以上確定・10連でもカウント） <span class="statbar"><i style="width:'+Math.round(clamp(S.scoutPity||0,0,30)/30*100)+'%"></i></span> 現在 '+Math.min(30,S.scoutPity||0)+' 回</p>'+ // IMP35-3: 天井までの進捗をバーでも出す（数字だけだと残り回数の遠さが掴みにくかった）。復元セーブ等で scoutPity が30を超えていても「あと-5回」のような負数表示にしない
    '<div class="card" style="margin-top:10px"><b>🌟 リアル選手スカウト（800コイン）</b><br><span class="small">NPB12球団＋MLBの実在選手 '+REAL_PLAYERS.length+'名からランダムで1名が必ず加入！（未加入の選手のみ・登録枠に空きのある種別から選ばれる）大谷翔平・山本由伸・ジャッジ・村上宗隆…全員実名・実能力値。</span><br><span class="small">📚 コレクション進捗：所持 '+new Set(S.players.filter(p=>p.real).map(p=>p.name+'|'+p.team)).size+' / 全 '+REAL_PLAYERS.length+' 名（あと '+Math.max(0,REAL_PLAYERS.length-new Set(S.players.filter(p=>p.real).map(p=>p.name+'|'+p.team)).size)+' 名）</span>'+(()=>{const ownedR=new Set(S.players.filter(p=>p.real).map(p=>p.name+'|'+p.team));const un=REAL_PLAYERS.filter(r=>!ownedR.has(r.name+'|'+r.team));if(!un.length)return '<br><span class="small">🎉 実在選手は全員加入済み！</span>';const roomB=S.players.filter(x=>x.kind==='B').length<32,roomP=S.players.filter(x=>x.kind==='P').length<16;const anyRoom=un.some(r=>r.pos==='投手'?roomP:roomB);if(!anyRoom)return '<br><span class="small">🚧 登録枠がいっぱいで加入できない（打者 '+S.players.filter(x=>x.kind==='B').length+'/32・投手 '+S.players.filter(x=>x.kind==='P').length+'/16）。選手・育成の「戦力外」で枠を空けよう</span>';return '';})()+(S.coins<800?'<br><span class="small">あと '+fmt(800-S.coins)+' コインで引ける</span>':'')+'<br><button class="btn gold" onclick="doRealScout()"'+(S.coins<800||!REAL_PLAYERS.some(r=>!new Set(S.players.filter(p=>p.real).map(p=>p.name+'|'+p.team)).has(r.name+'|'+r.team)&&(r.pos==='投手'?S.players.filter(x=>x.kind==='P').length<16:S.players.filter(x=>x.kind==='B').length<32))?' disabled':'')+'>🌟 リアル選手を獲得する（800）</button></div>'+((resultHtml!=null?resultHtml:lastScoutResult)||''));
 }
 function scoutPull(){
@@ -1547,7 +1560,7 @@ function renderStadium(){ // IMP35-4: 拡張資金の進捗バー（所持コイ
    '<p class="small">Lv2で大型ビジョン（ホークスビジョン）、Lv3で照明塔と開閉式ドーム屋根が付く。Lvが上がるほどスタンドも大きくなる。</p>'+
    (lv>1?'<div class="card"><b>✅ 解放済みの設備</b><br>'+Object.keys(NEXT_UNLOCK).filter(k=>+k<lv).map(k=>'<span class="small">✔ '+NEXT_UNLOCK[k].replace(/^Lv\d+で/,'').replace(/！$/,'')+'</span>').join('<br>')+'</div>':'<p class="small">まだ拡張設備はない。Lv2で大型ビジョンが付く。</p>')); // 解放済み要素の一覧（H10）
 }
-function upgradeStadium(){settleIdle(); // IMP40-7
+function upgradeStadium(){if(S.stadiumLv>=10){toast('球場は最大まで育ちきっている');return;}settleIdle(); // IMP41-18: 関数側にも上限ガードを入れる（表示側だけだと別導線・二重発火で Lv11 になり球場名が undefined 化した） // IMP40-7
   const cost=stadiumCost(S.stadiumLv);
   if(S.coins<cost){toast('コインが足りない！');return;}
   touch();S.coins-=cost;S.stadiumLv++;sfx('level');banner('球場が進化！\n'+STADIUM_NAMES[S.stadiumLv-1]);S.news.unshift('球場が「'+STADIUM_NAMES[S.stadiumLv-1]+'」に進化！');
@@ -1560,7 +1573,7 @@ function renderRecords(){
   const top=(arr,fn,fmtFn)=>arr.slice().sort((a,b)=>fn(b)-fn(a)).slice(0,3).map((p,i)=>'<div class="card">'+(i+1)+'位 <b>'+esc(p.name)+'</b> <span class="small">'+fmtFn(p)+'</span></div>').join(''); // 選手名は esc する（復元セーブ経由で < 等が混ざると記録パネルのレイアウトが崩れた。playerCard 側の esc と揃える）
   const abMin=[30,10,1].find(t=>bs.some(p=>p.ss.ab>=t))||30; // 打率ランキングの規定打席：シーズン序盤は30打席到達者がいないため段階的に下げる
   const eraMin=[27,9,3,1].find(t=>ps.some(p=>(p.ss.ip||0)>=t))||27; // 防御率ランキングの規定投球回（アウト数換算）も序盤は段階的に下げる
-  const eraHtml=ps.filter(p=>(p.ss.ip||0)>=eraMin).slice().sort((a,b)=>(a.ss.er*9/Math.max(1,a.ss.ip/3))-(b.ss.er*9/Math.max(1,b.ss.ip/3))) /* IMP39-12 */.slice(0,3).map((p,i)=>'<div class="card">'+(i+1)+'位 <b>'+esc(p.name)+'</b> <span class="small">防御率 '+eraText(p)+'（投球回'+ipText(p.ss.ip)+'）</span></div>').join(''); // 防御率は小さい順（他の部門と違い昇順）
+  const eraHtml=ps.filter(p=>(p.ss.ip||0)>=eraMin).slice().sort((a,b)=>(eraOf(a)||0)-(eraOf(b)||0)) /* IMP39-12/IMP41-9: 共通ヘルパーへ寄せた */.slice(0,3).map((p,i)=>'<div class="card">'+(i+1)+'位 <b>'+esc(p.name)+'</b> <span class="small">防御率 '+eraText(p)+'（投球回'+ipText(p.ss.ip)+'）</span></div>').join(''); // 防御率は小さい順（他の部門と違い昇順）
   // 記録ゼロの部門は「まだ記録なし」を部門ごとに繰り返さず、末尾に1行へまとめる
   const cats=[
    ['打率（'+abMin+'打席以上）',top(bs.filter(p=>p.ss.ab>=abMin),p=>p.ss.ab?p.ss.h/p.ss.ab:0,p=>avgText(p)+'（'+p.ss.h+'安打）')],
@@ -1579,16 +1592,16 @@ function renderRecords(){
   const cHr=cTop(bs,'hr',p=>p.career.hr+'本（通算'+p.career.seasons+'シーズン）'),cK=cTop(ps,'k',p=>p.career.k+'奪三振（通算'+p.career.seasons+'シーズン）');
   const cH=cTop(bs,'h',p=>p.career.h+'安打（通算'+p.career.seasons+'シーズン）'),cRbi=cTop(bs,'rbi',p=>p.career.rbi+'打点（通算'+p.career.seasons+'シーズン）'); // 通算安打・打点も career に積算されているのに従来はランキングに出ていなかった
   const cW=cTop(ps,'w',p=>p.career.w+'勝'+(p.career.l?' '+p.career.l+'敗':'')+'（通算'+p.career.seasons+'シーズン）'),cSv=cTop(ps,'sv',p=>p.career.sv+'セーブ（通算'+p.career.seasons+'シーズン）');
-  const cSb=cTop(bs,'sb',p=>p.career.sb+'盗塁（通算'+p.career.seasons+'シーズン）'),cG=cTop(ps,'g',p=>p.career.g+'登板（通算'+p.career.seasons+'シーズン）'); // 通算盗塁・通算登板も career に積算されているのに従来はランキングに出ていなかった
+  ps.forEach(p=>{if(p.career&&p.career.pg==null)p.career.pg=p.career.g||0;});const cSb=cTop(bs,'sb',p=>p.career.sb+'盗塁（通算'+p.career.seasons+'シーズン）'),cG=cTop(ps,'pg',p=>p.career.pg+'登板（通算'+p.career.seasons+'シーズン）'); // IMP41-11: 通算登板は登板専用カウンタ pg で数える（旧セーブは pg 未蓄積のため g で代用） // 通算盗塁・通算登板も career に積算されているのに従来はランキングに出ていなかった
   const careerLeaders=(cHr||cK||cW||cSv||cH||cRbi||cSb||cG)?'<h3>👑 通算ランキング（在籍選手）</h3>'+(cH?'<p class="small" style="margin-top:6px">通算安打</p>'+cH:'')+(cHr?'<p class="small" style="margin-top:6px">通算本塁打</p>'+cHr:'')+(cRbi?'<p class="small" style="margin-top:6px">通算打点</p>'+cRbi:'')+(cSb?'<p class="small" style="margin-top:6px">通算盗塁</p>'+cSb:'')+(cK?'<p class="small" style="margin-top:6px">通算奪三振</p>'+cK:'')+(cW?'<p class="small" style="margin-top:6px">通算勝利</p>'+cW:'')+(cSv?'<p class="small" style="margin-top:6px">通算セーブ</p>'+cSv:'')+(cG?'<p class="small" style="margin-top:6px">通算登板</p>'+cG:''):'';
   // IMP35-2: 今季のチーム合計サマリ（従来は個人ランキングと球団通算だけで、今季のチーム打率・防御率相当がどこにも出なかった）
   const tAb=bs.reduce((s,p)=>s+(p.ss.ab||0),0),tH=bs.reduce((s,p)=>s+(p.ss.h||0),0),tHr=bs.reduce((s,p)=>s+(p.ss.hr||0),0),tRbi=bs.reduce((s,p)=>s+(p.ss.rbi||0),0),tSb=bs.reduce((s,p)=>s+(p.ss.sb||0),0);
   const tIp=ps.reduce((s,p)=>s+(p.ss.ip||0),0),tEr=ps.reduce((s,p)=>s+(p.ss.er||0),0),tK=ps.reduce((s,p)=>s+(p.ss.k||0),0),tW=ps.reduce((s,p)=>s+(p.ss.w||0),0),tSv=ps.reduce((s,p)=>s+(p.ss.sv||0),0);
-  const teamSeason=(tAb>0||tIp>0)?'<p class="small">📈 今季チーム合計：打率 '+(tAb?('.'+String(Math.round(tH/tAb*1000)).padStart(3,'0')).replace('.1000','1.000'):'---')+'（安打'+tH+'・本塁打'+tHr+'・打点'+tRbi+'・盗塁'+tSb+'）／防御率相当 '+(tIp?(tEr*9/Math.max(1,tIp/3)).toFixed(2):'--')+'（奪三振'+tK+'・'+tW+'勝・'+tSv+'セーブ）</p>':'<p class="small">📈 今季はまだ試合がない（チーム合計は初戦後に表示される）</p>';
+  const teamSeason=(tAb>0||tIp>0)?'<p class="small">📈 今季チーム合計：打率 '+(tAb?('.'+String(Math.round(tH/tAb*1000)).padStart(3,'0')).replace('.1000','1.000'):'---')+'（安打'+tH+'・本塁打'+tHr+'・打点'+tRbi+'・盗塁'+tSb+'）／防御率相当 '+(tIp?(tEr*9/(tIp/3)).toFixed(2) /* IMP41-9 */:'--')+'（奪三振'+tK+'・'+tW+'勝・'+tSv+'セーブ）</p>':'<p class="small">📈 今季はまだ試合がない（チーム合計は初戦後に表示される）</p>';
   const games=S.career.wins+S.career.losses+S.career.draws,winPct=(S.career.wins+S.career.losses)?rateText(S.career.wins/(S.career.wins+S.career.losses)):'---'; // IMP40-15 // 通算試合数と勝率（H8）
   const ach=ACHS.map(a=>{const got=S.ach.includes(a.id);const pr=ACH_PROG[a.id];return '<div class="card">'+(got?'✅':'🔒')+' <b>'+a.label+'</b> <span class="small">報酬'+a.reward+'コイン</span>'+(!got&&pr?' <span class="small">進捗 '+Math.min(pr[0](),pr[1])+' / '+pr[1]+'</span> <span class="statbar"><i style="width:'+Math.round(clamp(Math.min(pr[0](),pr[1])/pr[1]*100,0,100))+'%"></i></span>':'')+'</div>';}).join('');
   const hof=S.hof.length? S.hof.map(h=>'<div class="card"><img class="portrait-s" alt="'+esc(h.name)+'の似顔絵" src="'+drawPortrait({name:h.name,team:'スターズ',pos:'',kind:'B',meet:50,pow:50,run:50,def:50,vel:50,ctl:50,brk:50,sta:50})+'">👑 <b>'+esc(h.name)+'</b> <span class="small">'+h.year+'年に殿堂入り / '+esc(h.note)+'</span></div>').join(''):'<p class="small">まだ殿堂入り選手はいない。長く活躍した選手が引退すると殿堂入りする。</p>';
-  openPanel('📖 記録・殿堂','<p>通算：'+fmt(S.career.wins)+'勝 '+fmt(S.career.losses)+'敗 '+fmt(S.career.draws)+'分（'+fmt(games)+'試合 / 勝率 '+winPct+'）/ 安打'+fmt(S.career.hits)+' / 本塁打'+fmt(S.career.hr)+' / 奪三振'+fmt(S.career.ks)+'<br>リーグ優勝 '+S.career.titles+'回 / 日本一 '+S.career.japan+'回 / 経過 '+S.year+'年</p>'+teamSeason+(S.champYear&&S.champYear.length?'<p class="small">👑 日本一の年：'+S.champYear.map(y=>y+'年目').join('、')+'</p>':'')+leaders+careerLeaders+'<h3>🏅 実績（'+S.ach.length+' / '+ACHS.length+' 達成）</h3>'+ach+'<h3>👑 殿堂入り</h3>'+hof);
+  openPanel('📖 記録・殿堂','<p>通算：'+fmt(S.career.wins)+'勝 '+fmt(S.career.losses)+'敗 '+fmt(S.career.draws)+'分（'+fmt(games)+'試合 / 勝率 '+winPct+'）/ 安打'+fmt(S.career.hits)+' / 本塁打'+fmt(S.career.hr)+' / 奪三振'+fmt(S.career.ks)+'<br>リーグ優勝 '+fmt(S.career.titles)+'回 / 日本一 '+fmt(S.career.japan)+'回 / 経過 '+fmt(S.year)+'年</p>'+teamSeason+(S.champYear&&S.champYear.length?'<p class="small">👑 日本一の年：'+S.champYear.map(y=>y+'年目').join('、')+'</p>':'')+leaders+careerLeaders+'<h3>🏅 実績（'+S.ach.length+' / '+ACHS.length+' 達成）</h3>'+ach+'<h3>👑 殿堂入り</h3>'+hof);
 }
 /* --- ミッション --- */
 function renderMissions(){
@@ -1608,7 +1621,15 @@ function claimAllMissions(){ // 受取可能なミッション報酬をまとめ
 }
 /* --- ヘルプ --- */
 function setVol(k,v){if(!S.settings)S.settings={se:1,crowd:1,mute:false};touch();S.settings[k]=parseFloat(v);if(k==='crowd'&&typeof crowdNodes!=='undefined'&&crowdNodes)crowdNodes.gain.gain.value=0.013*crowdMul();save();toast('音量を調整した');} // 観客スライダーは試合中のループ音にも即時反映する（ミュートボタンだけ直っていた残り）
-function toggleVib(){if(!S.settings)S.settings={se:1,crowd:1,mute:false};touch();S.settings.vib=S.settings.vib===false?true:false;save();renderHelp();toast(S.settings.vib?'振動 ON':'振動 OFF');} // IMP38-14: 振動の ON/OFF 設定（従来は切る手段がなかった）
+function toggleFx(){if(!S.settings)S.settings={se:1,crowd:1,mute:false};touch();S.settings.fx=S.settings.fx===false?true:false;save();renderSettings();toast(S.settings.fx?'花火 ON':'花火 OFF');} // IMP41-16
+function toggleTelop(){if(!S.settings)S.settings={se:1,crowd:1,mute:false};touch();S.settings.telop=S.settings.telop===false?true:false;save();renderSettings();toast(S.settings.telop?'テロップ ON':'テロップ OFF');} // IMP41-16
+function settingsHtml(){return '<p>🔊 音量 SE <input type="range" aria-label="効果音の音量" min="0" max="1" step="0.1" value="'+(S.settings?S.settings.se:1)+'" onchange="setVol(\'se\',this.value)"> 観客 <input type="range" aria-label="観客の音量" min="0" max="1" step="0.1" value="'+(S.settings?S.settings.crowd:1)+'" onchange="setVol(\'crowd\',this.value)"></p>'+
+  '<p>📳 振動 <button class="btn mini" onclick="toggleVib()">'+((S.settings&&S.settings.vib===false)?'OFF（タップでON）':'ON（タップでOFF）')+'</button></p>'+
+  '<p>🎆 勝利の花火 <button class="btn mini" onclick="toggleFx()">'+((S.settings&&S.settings.fx===false)?'OFF（タップでON）':'ON（タップでOFF）')+'</button> <span class="small">花火が重い端末ではOFFがおすすめ</span></p>'+
+  '<p>📺 大テロップ <button class="btn mini" onclick="toggleTelop()">'+((S.settings&&S.settings.telop===false)?'OFF（タップでON）':'ON（タップでOFF）')+'</button> <span class="small">本塁打などの大きな演出文字</span></p>'+
+  '<p class="small">端末の「動きを減らす」設定では振動・花火・バナーは自動で控えめになる。アプリ版 v'+(window.NativeApp?NativeApp.appVersion():'Web')+'</p>';}
+function renderSettings(){openPanel('⚙ 設定',settingsHtml());} // IMP41-16: 設定をヘルプ最下部から独立させ、ホームメニューから直接開けるようにした
+function toggleVib(){if(!S.settings)S.settings={se:1,crowd:1,mute:false};touch();S.settings.vib=S.settings.vib===false?true:false;save();if($('panel-title')&&$('panel-title').textContent.indexOf('設定')>=0)renderSettings();else renderHelp();toast(S.settings.vib?'振動 ON':'振動 OFF');} // IMP38-14: 振動の ON/OFF 設定（従来は切る手段がなかった）
 function exportSave(){ // セーブの書き出し（H17：端末交換で一生分のセーブが消えるのを防ぐ）。ネイティブ prompt は使わずゲーム内モーダルに統一する（H15/H16の流れ。WebViewでは prompt が止まることがある）
   save(); // 書き出し前に最新の進行を保存してから読み直す（従来は localStorage を直接読んでいたため、未保存の変更が含まれない古いセーブをバックアップとして保管してしまう穴があった）
   const raw=localStorage.getItem(SAVE_KEY);if(!raw){toast('セーブデータがない');return;}
@@ -1634,6 +1655,7 @@ function doImportSave(){ // 復元の実行：形式を厳しめに検証して�
 function confirmResetSave(){ // データ初期化の確認もゲーム内モーダルに統一する（ネイティブconfirmは使わない）
   modal('⚠ データ初期化の確認','<div class="center">セーブデータを消して、最初からやり直す？<br>この操作は取り消せない。<br><br><button class="btn danger" onclick="doResetSave()">消して最初から</button></div>',null,'やめておく');
 }
+function restoreCorrupt(){try{const c=JSON.parse(localStorage.getItem(SAVE_KEY+'_corrupt')||'null');if(!c||(!c.main&&!c.bak)){toast('退避データが見つからない');return;}if(c.main)localStorage.setItem(SAVE_KEY,c.main);else if(c.bak)localStorage.setItem(SAVE_KEY,c.bak);toast('📥 退避データからの復元を試す。再読み込みする');setTimeout(()=>location.reload(),600);}catch(e){toast('退避データを読み込めなかった');}} // IMP41-17: 破損時に退避した元データを、通常の load 修復経路へ流して復元を試す
 function doResetSave(){localStorage.removeItem(SAVE_KEY);localStorage.removeItem(SAVE_KEY+'_bak');localStorage.removeItem(SAVE_KEY+'_corrupt');location.reload();} // バックアップ側も消す（残すと復旧と紛らわしい）。破損退避（_corrupt）も消す（残すと「最初から」のつもりでも古い破損データが端末に残り続けた）
 function renderHelp(){
   openPanel('？ 遊び方','<p><b>攻撃：</b>投手が投げたら、ボールがホームに届く瞬間に「スイング！」をタップ。ジャストだと強い打球。早いとレフト方向、遅いとライト方向へ流れる。見送ればボール/ストライク判定。キーボードでは Space=スイング／V=見送り／B=バントでも操作できる。守備は数字キーで球種を選び、メーター計測中に Space でリリースできる。</p>'+
@@ -1647,7 +1669,7 @@ function renderHelp(){
   '<p><b>特技の効果：</b>パワーヒッター＝打球の質+／安打製造機＝当てる確率+／神の目＝見極め+（相手の空振り誘いも効きにくい）／勝負強い＝終盤の接戦で自他ともに強くなる／サヨナラ男＝最終回の同点・1点差で打撃+／ムードメーカー＝打線全体が繋がりやすい／韋駄天＝盗塁成功率+8%／鉄腕＝疲労開始が30球遅い／奪三振王・豪速球＝空振りを奪いやすい／お化けフォーク＝フォークが特に打ちにくい／変化球の鬼＝フォークが投げられるようになる（変化球のキレで解禁）／守備職人＝チームの守備が締まる／二刀流＝投手としても先発・継投に起用される。</p>'+
   '<p><b>守備位置と狙いコース：</b>スタメンの守備位置は本職優先で自動配置され、本職外が多いと打たれやすくなる（相手も同じ）。守備時は球種の下の3×3で狙うコースを選べる。隅は空振りを奪いやすいが芯で捉えられると痛打、真ん中は打たれやすい。</p>'+
   '<p><b>セーブのバックアップ：</b>端末を替える前に「セーブをコピー」で全文を控えておくと、「セーブを貼り付けて復元」の貼り付け欄から戻せる。形式が違うデータは復元時に弾かれる。</p>'+
-  '<div class="flexrow"><button class="btn mini" onclick="exportSave()">📤 セーブをコピー</button><button class="btn mini" onclick="importSave()">📥 セーブを貼り付けて復元</button></div>'+
+  '<div class="flexrow"><button class="btn mini" onclick="exportSave()">📤 セーブをコピー</button><button class="btn mini" onclick="importSave()">📥 セーブを貼り付けて復元</button></div>'+((()=>{try{return localStorage.getItem(SAVE_KEY+'_corrupt')?'<p class="small">⚠ セーブ破損時に退避したデータがあります（自動では上書きされません）。<button class="btn mini" onclick="restoreCorrupt()">退避データから復元を試す</button></p>':'';}catch(e){return '';}})())+ // IMP41-17
   '<p class="small">現在のセーブデータ容量：約 '+Math.round(((localStorage.getItem(SAVE_KEY)||'').length/1024))+'KB（写真を設定すると増える）</p>'+
   '<p><b>一生ループ：</b>24戦シーズン→順位でクライマックス/日本シリーズ→選手の成長・衰え・引退・ドラフト→次の年。球場は稼いだコインで育ち、3Dで大きくなる。放置でも観客収入が貯まる。</p>'+
   '<p><b>稼ぎ方：</b>ヒット・ホームラン・勝利でコイン。スカウト（ガチャ）で LEGEND を狙い、特訓で育てよう。</p>'+
@@ -1655,6 +1677,7 @@ function renderHelp(){
   '<p><b>みずほPayPayドーム：</b>球場Lv3から開閉式屋根つきドームに。7回裏は黄色いジェット風船、勝利後は花火。人工芝＋ホークスビジョン＋ホームランテラス再現。</p>'+
   '<p><b>アプリ機能：</b>打撃や勝利で本体が振動、結果の共有、毎朝9時の通知リマインダー、写真は端末のピッカーから選択。</p>'+
   '<p>🔊 音量 SE <input type="range" aria-label="効果音の音量" min="0" max="1" step="0.1" value="'+(S.settings?S.settings.se:1)+'" onchange="setVol(\'se\',this.value)"> 観客 <input type="range" aria-label="観客の音量" min="0" max="1" step="0.1" value="'+(S.settings?S.settings.crowd:1)+'" onchange="setVol(\'crowd\',this.value)"> <span class="small">アプリ版 v'+(window.NativeApp?NativeApp.appVersion():'Web')+'</span></p>'+ // IMP35-9: 音量スライダーに aria-label を付ける（従来は隣のテキストだけが頼りで、読み上げではどちらの音量か分からなかった）
+  '<p><button class="btn mini gold" onclick="renderSettings()">⚙ 設定をまとめて開く（音量・振動・演出）</button></p>'+ // IMP41-16: ヘルプからも独立設定パネルへ直接行けるようにする
   '<p>📳 振動 <button class="btn mini" onclick="toggleVib()">'+((S.settings&&S.settings.vib===false)?'OFF（タップでON）':'ON（タップでOFF）')+'</button> <span class="small">端末の「動きを減らす」設定では振動・花火・バナーは自動で控えめになる</span></p>'+ // IMP38-14: 振動トグルをヘルプ（設定置き場）に足す
   '<p class="small">自作明記：3D球場・選手モデル、試合ロジック、育成/シーズン/ガチャ等のシステムは全て自作コード。ライブラリは Three.js、フォントは M PLUS 系を使用。似顔絵は特徴を寄せた自作イラスト（写真ではない）。</p>'+
   '<button class="btn mini danger" onclick="confirmResetSave()">データを消して最初から</button>');
@@ -1801,6 +1824,7 @@ function beginMatch(inn){
 let cmtLog=[]; // IMP38-16: 実況の履歴（最新60件）。say は表示を上書きするため、振り返り用に別途貯める
 function say(html){const c=$('commentary');if(window._cmtLogMode){c.innerHTML=c.innerHTML?c.innerHTML+'<br>'+html:html;}else c.innerHTML=html;c.scrollTop=c.scrollHeight;const t=String(html).replace(/<[^>]+>/g,'').trim();if(t){cmtLog.push(t);if(cmtLog.length>60)cmtLog.shift();}} // 実況が溜まったら最新行が見えるよう末尾へ自動スクロール。ログ表示中は上書きせず追記する
 function updateSB(){
+  if(typeof M!=='undefined'&&M&&!M.finished){const _sc=M.score.me+'-'+M.score.cpu;if(M._sbScore!=null&&M._sbScore!==_sc){const _lead=M.score.me>M.score.cpu?'リード':M.score.me<M.score.cpu?'ビハインド':'同点';cmtLog.push('📊 '+M.inning+'回'+(M.half==='top'?'表':'裏')+'、スコア あなた '+M.score.me+' - '+M.score.cpu+' 相手（'+_lead+'）');if(cmtLog.length>60)cmtLog.shift();}M._sbScore=_sc;} // IMP41-15: 得点が動いた節目だけスコア要約を実況ログへ残す（読み上げ・振り返りで「今何対何か」を追えるように。通常の打席では残さない）
   if(!M)return;
   $('sb-teams').innerHTML='<div class="sb-row"><i class="sb-chip cpu"></i><span class="sb-name">'+esc(M.opp.short)+'</span><span class="sb-score">'+M.score.cpu+'</span></div><div class="sb-row me-row"><i class="sb-chip me"></i><span class="sb-name">⭐あなた</span><span class="sb-score">'+M.score.me+'</span></div>';
   $('sb-inning').textContent=M.inning+'回'+(M.half==='top'?'表（守備）':'裏（攻撃）');
@@ -2797,7 +2821,7 @@ function simHalf(){
     if(checkGameEnd())break;
   }
   updateRunners3D();buildStadium();updateSB();
-  say('実況：シミュレーションで回が進んだ。スコア '+M.score.cpu+' - '+M.score.me);
+  if(!M.finished&&M.half===targetHalf&&M.inning===targetInn)say('実況：長い回でまだ決着がついていないので、通常プレーで続ける。スコア '+M.score.cpu+' - '+M.score.me);else say('実況：シミュレーションで回が進んだ。スコア '+M.score.cpu+' - '+M.score.me); // IMP41-20: ガード超過で回が進んでいない時は進んだと誤認させない（simGame の文言と揃えた）
   if(checkGameEnd())return; // 3アウトでハーフが切り替わった直後はループ内の打席単位チェックを通らないため、ここでも終了判定する（従来は最終回表をシミュで終えても裏の攻撃が余分に1打席始まっていた）
   if(!M.finished){M.busy=false;later(nextPA,500);}
 }
@@ -2836,7 +2860,8 @@ function finishMatch(){
   Object.keys(M.steals||{}).forEach(id=>{const p=S.players.find(x=>x.id==id);if(!p)return;const r=M.steals[id];p.ss.sb=(p.ss.sb||0)+(r.sb||0);if(r.sbf)p.ss.sbf=(p.ss.sbf||0)+r.sbf;}); // 盗塁・盗塁死も試合終了時に一括反映（打撃成績と同じタイミングに統一）
   // 出場試合数の記録（N2：従来は記録自体がなかった）
   {const played=new Set(M.lineup.map(p=>p.id));Object.keys(M.pa).forEach(id=>played.add(+id));if(M.starter)played.add(M.starter.id);(M._expPitchers||[]).forEach(r=>played.add(r.id));
-   played.forEach(id=>{const p=S.players.find(x=>x.id===id);if(p)p.ss.g=(p.ss.g||0)+1;});}
+   played.forEach(id=>{const p=S.players.find(x=>x.id===id);if(p)p.ss.g=(p.ss.g||0)+1;});
+   {const pitIds=new Set();if(M.starter)pitIds.add(M.starter.id);(M._expPitchers||[]).forEach(r=>pitIds.add(r.id));pitIds.forEach(id=>{const p=S.players.find(x=>x.id===id);if(p)p.ss.pg=(p.ss.pg||0)+1;});}} // IMP41-11: 登板専用カウンタ（先発＋降板投手だけ）。二刀流が打者出場しただけの試合は登板に数えない
   if(M.half==='top')M.pit.outs+=Math.max(0,M.outs-(M._pitCounted||0)); // 終了時点の未精算アウトだけを投手記録へ（継投で精算済みの分は二重に数えない）
   (M._relievedStats||[]).forEach(r=>{const p=S.players.find(x=>x.id===r.id);if(p){p.ss.ip+=r.ip;p.ss.k+=r.k;p.ss.er+=r.er+(((M._inheritedEr||{})[r.id])||0);}}); // 継投で降板した投手の精算分はここで一括反映する（flushPitcherStats は即時確定しない）。継承走者の自責（chargeCpuEr が試合内カウンタに貯めた分）もここで合算する
   Object.keys(M._inheritedEr||{}).forEach(pid=>{if(!(M._relievedStats||[]).some(r=>r.id==pid)){const p=S.players.find(x=>x.id==pid);if(p)p.ss.er+=M._inheritedEr[pid];}}); // 精算リストに無い投手への継承自責が残っていた場合の取りこぼし防止（通常は上の合算で処理される）
@@ -2927,13 +2952,14 @@ function finishMatch(){
    '<div class="center"><b style="font-size:22px">'+esc(M.opp.short)+' '+M.score.cpu+' - '+M.score.me+' あなた</b><br>'+lsHtml+
    ((M.highlights&&M.highlights.length)?'<span class="small">🌟 ハイライト：'+M.highlights.slice(0,3).map(x=>esc(x.indexOf('⭐ ')===0?x:((M.opp&&M.opp.short)||'相手')+'：'+x)).join(' ／ ') /* IMP39-23 */+'</span><br>':'')+ // IMP38-16: 結果モーダルに本塁打のハイライトも出す（従来は集計数字だけで試合の山場が残らなかった）
    'ヒット'+M.teamHits+'本 / 本塁打'+M.teamHr+'本 / 奪三振'+M.teamK+' / 相手安打'+(M.cpuHits||0)+'本<br>'+
-   ((mvp.p&&mvp.v>0)?'🏅 MVP：'+esc(mvp.p.name)+(mvp.pitcher?'（投手）':'')+'（+50コイン）<br>':'')+((phaseMul>1||oppMul>1)?'<span class="small">報酬倍率：'+(phaseMul>1?('短期決戦 ×'+phaseMul+' '):'')+(oppMul>1?('格上ボーナス ×'+oppMul.toFixed(2)):'')+'</span><br>':'')+perfHtml+perfPitch+perfCpu+'<br><button class="btn mini" onclick="shareResult()">📤 結果を共有</button> <button class="btn gold mini" onclick="closeModal();setTimeout(()=>{if(S.phase===\'draft\')openDraft();else startMatch();},60)">⚾ 次の試合へ</button><br>'+
+   ((mvp.p&&mvp.v>0)?'🏅 MVP：'+esc(mvp.p.name)+(mvp.pitcher?'（投手）':'')+'（+50コイン）<br>':'')+((phaseMul>1||oppMul>1)?'<span class="small">報酬倍率：'+(phaseMul>1?('短期決戦 ×'+phaseMul+' '):'')+(oppMul>1?('格上ボーナス ×'+oppMul.toFixed(2)):'')+'</span><br>':'')+perfHtml+perfPitch+perfCpu+'<br><button class="btn mini" onclick="showLastLog()">📜 実況ログを見る</button> <button class="btn mini" onclick="shareResult()">📤 結果を共有</button> <button class="btn gold mini" onclick="closeModal();setTimeout(()=>{if(S.phase===\'draft\')openDraft();else startMatch();},60)">⚾ 次の試合へ</button><br>'+
    (noReward?'⚠ 1打席も完了していない棄権のため、報酬・経験値・TP・ミッションは付かない（敗戦記録のみ）<br>':'')+'獲得：🪙 '+fmt(coinGain)+'コイン（🎟 観客収入 +'+fmt(gate)+' 含む） / 💪 '+fmt(tpGain)+'TP<br>👥 観客動員 '+(fanDelta>=0?'+':'')+fmt(fanDelta)+'人（現在 '+fmt(S.fans)+'人）<br>次の試合：<b>'+esc(nextMatchLabel())+'</b>'+seasonNote+(S.streak&&S.streak.n>=2?'<br>'+(S.streak.t==='W'?'🔥 '+S.streak.n+'連勝中！ 波に乗っている':'❄ '+S.streak.n+'連敗中…次で止めよう'):'')+nextNote+rivalNote+
    (lvUps.length?'<br>⬆️ '+lvUps.join('<br>⬆️ '):'')+(()=>{const ag=(achGot1||[]).concat(achGot2||[]);return ag.length?'<br>🏅 実績達成！ '+ag.map(a=>'「'+esc(a.label)+'」 +'+a.reward+'コイン').join(' ／ '):'';})()+'</div>', // IMP36-4: 実績トーストは結果モーダルの裏に隠れるため、達成と報酬をモーダル本文にも出す
    ()=>{showHome();});
   S.news.unshift(M.label+'：'+M.score.cpu+'-'+M.score.me+'で'+(win?'勝利':draw?'引分':'敗戦')+'。'+(M.teamHr?' 本塁打'+M.teamHr+'本の花火！':''));touch(); // 結果ニュースは最後の save の後に積まれるため、dirty を立て直して自動セーブに拾わせる（従来は保存されないまま終了するとニュースだけ巻き戻った）
   refreshHUD();
 }
+function showLastLog(){modal('📜 実況ログ（前試合）','<div class="small" style="text-align:left;max-height:52vh;overflow:auto">'+(cmtLog.length?cmtLog.map(x=>esc(x)).join('<br>'):'（実況ログがない）')+'</div>',null,'閉じる');} // IMP41-19: 試合後も前試合の実況を読み返せるようにする（従来は試合中だけ・次試合で消えていた）
 function simOtherGames(oppIdx){
   // 自軍とその対戦相手を除いた4チームで2試合（全チームが1節1試合で揃う）
   const idxs=[1,2,3,4,5].filter(i=>i!==oppIdx).sort(()=>Math.random()-0.5);
@@ -2950,6 +2976,7 @@ function seasonEndProcess(){
 }
 function offseasonStart(){
   // 年越し処理：加齢・成長・衰え・引退・殿堂
+  settleIdle(); // IMP41-5: 引退で SSR/LEGEND が減る前に旧レートで放置分を確定する
   let notes=[];
   S.players.forEach(p=>{
     p.age++;
@@ -2957,10 +2984,10 @@ function offseasonStart(){
     else if(p.age>=33){const keys=growKeys(p);const k=pick(keys);p[k]=clamp(p[k]-ri(1,4),20,99);}
     // 通算成績へ今季分を積算してからリセットする（D2）
     if(!p.career)p.career={ab:0,h:0,hr:0,rbi:0,sb:0,sbf:0,ip:0,k:0,er:0,w:0,l:0,sv:0,g:0,seasons:0};
-    ['ab','h','hr','rbi','sb','sbf','ip','k','er','w','l','sv','g'].forEach(k=>{p.career[k]=(p.career[k]||0)+(p.ss[k]||0);});p.career.seasons++; // 敗戦・セーブ・出場試合数も通算へ残す（従来は年越しで消えていた）。盗塁死（sbf）も今季→通算へ積算する（従来は生成時・年越しリセットの両方で欠落し、通算に残らなかった）
+    ['ab','h','hr','rbi','sb','sbf','ip','k','er','w','l','sv','g','pg'].forEach(k=>{p.career[k]=(p.career[k]||0)+(p.ss[k]||0);});p.career.seasons++; // IMP41-11: 登板数 pg も通算へ積算する // 敗戦・セーブ・出場試合数も通算へ残す（従来は年越しで消えていた）。盗塁死（sbf）も今季→通算へ積算する（従来は生成時・年越しリセットの両方で欠落し、通算に残らなかった）
     p.ss={ab:0,h:0,hr:0,rbi:0,sb:0,sbf:0,ip:0,k:0,er:0,w:0,g:0,l:0,sv:0};
   });
-  const retiring=S.players.filter(p=>p.name!=='小林 タツ'&&p.age>=36&&Math.random()<(p.age-35)*0.22); // 主人公は引退抽選からも外す（放出・トレードでは対象外なのに、年越しだけ分身が消える不整合の解消）
+  const retiring=S.players.filter(p=>p.hero!==true&&p.age>=36&&Math.random()<(p.age-35)*0.22); // 主人公は引退抽選からも外す（放出・トレードでは対象外なのに、年越しだけ分身が消える不整合の解消）
   retiring.forEach(p=>{
     S.players=S.players.filter(x=>x!==p);
     const c=p.career||{hr:0,k:0,w:0};
@@ -2992,7 +3019,7 @@ function openDraft(){
   $('screen-home').classList.remove('hidden');
 }
 function chooseDraft(i){
-  const p=draftList[i];if(!p)return;
+  const p=draftList[i];if(!p)return;settleIdle(); // IMP41-5: 指名加入の前に旧レート確定
   S.draftList=null; // 指名したら候補は消費する
   // 登録枠（打者32人・投手16人）をスカウトと同じく尊重する：満杯なら加入せずTP+5に変換
   if(S.players.filter(x=>x.kind===p.kind).length>=(p.kind==='P'?16:32)){
@@ -3045,11 +3072,11 @@ function bind(){
   $('btn-speed').onclick=()=>{speedMul=speedMul>=3?1:speedMul+1;$('btn-speed').textContent='速度 '+speedMul+'x';if(!S.settings)S.settings={se:1,crowd:1,mute:false};S.settings.speed=speedMul;save();toast('試合スピード '+speedMul+'倍（次回も維持される）');}; // 1x→2x→3x の3段階。設定をセーブに残して再起動後も維持する
   const bCam=$('btn-cam');if(bCam)bCam.onclick=()=>{const modes=[['bat','打撃'],['pitch','投球'],['outfield','外野'],['follow','追従']];const nx=modes[(modes.findIndex(m=>m[0]===camMode)+1)%modes.length];camManualMode=nx[0];camManualUntil=performance.now()+20000;camMode=nx[0];bCam.textContent='📷 '+nx[1];toast('📷 カメラを'+nx[1]+'視点に切替（しばらくキープ）');};
   // ページを離れる/隠れる時に自動セーブ（試合の合間のデータ消失防止）
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)save();});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden){save();if(typeof M!=='undefined'&&M&&!M.finished){stopCrowd();try{if(window.NativeApp)NativeApp.keepAwake(false);}catch(e){}window._bgPaused=true;}}else if(window._bgPaused){window._bgPaused=false;if(typeof M!=='undefined'&&M&&!M.finished){startCrowd();try{if(window.NativeApp)NativeApp.keepAwake(true);}catch(e){}}}}); // IMP41-10: 試合中に背面へ移したら観客ループ音と画面常時点灯を止める（従来は保存だけで、背面でも音が鳴り続け電池を食った）。前面復帰時は試合中だけ戻す
   window.addEventListener('beforeunload',()=>{save();});
   $('btn-panel-close').onclick=closePanel;
   $('btn-play').onclick=()=>{ensureMissions();if(S.phase==='draft')openDraft();else startMatch();};
-  $('btn-season').onclick=renderSeason;
+  $('btn-season').onclick=renderSeason;const bSet=$('btn-settings');if(bSet)bSet.onclick=()=>{if(M&&!M.finished&&!$('screen-game').classList.contains('hidden')){toast('試合中は設定を開けないよ');return;}renderSettings();}; // IMP41-16
   $('btn-roster').onclick=renderRoster;
   $('btn-scout').onclick=()=>renderScout();
   $('btn-stadium').onclick=renderStadium;
@@ -3077,7 +3104,8 @@ function bind(){
 }
 window.addEventListener('load',()=>{
   load();ensureMissions();bind();preloadExtModels();try{initGL();}catch(e){window._noGL=true;}if(window._noGL)setInterval(()=>{stepTweens(0.05);tickMeter(performance.now());},50); // 3Dなし時は描画ループが無いため、演出タイマー（tween）とメーター針だけはインターバルで駆動する（これが無いと投球判定まで進まず試合が止まる）
-  S._night=false;buildStadium();showHome();if(window._noGL)toast('⚠ 3Dライブラリを読み込めなかったため、3D表示なしで起動したよ（オフラインの初回など。通信が戻ったら再読み込みしてね）',6000);
+  S._night=false;buildStadium();showHome();if(window._corruptNotice){window._corruptNotice=false;setTimeout(()=>{try{toast('⚠ セーブが壊れていたため新規開始になった。ヘルプの「退避データから復元を試す」から戻せることがある',6000);}catch(_){}},800);} // IMP41-17: 破損退避の案内
+  if(window._noGL)toast('⚠ 3Dライブラリを読み込めなかったため、3D表示なしで起動したよ（オフラインの初回など。通信が戻ったら再読み込みしてね）',6000);
   try{if(window.NativeApp)NativeApp.scheduleDaily(9,0,'ドリームペナント3D','デイリーミッションが更新されたよ！ 今日の試合が待ってる');}catch(e){}
   if(S.settings&&S.settings.mute){$('btn-mute').textContent='🔇';$('btn-mute').setAttribute('aria-pressed','true');}
   if(S.settings&&S.settings.speed>=1&&S.settings.speed<=3){speedMul=S.settings.speed;$('btn-speed').textContent='速度 '+speedMul+'x';} // 前回選んだ試合スピードを復元
