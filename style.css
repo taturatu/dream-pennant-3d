@@ -73,6 +73,7 @@ button{font-family:inherit;cursor:pointer;border:none;color:inherit;-webkit-user
 #title-icon{width:54px;height:54px;border-radius:10px;vertical-align:-15px;margin-right:9px;box-shadow:0 6px 18px rgba(0,0,0,.65),0 0 0 2px rgba(255,217,77,.55);border:1px solid rgba(255,217,77,.6)}
 #home-title-main .t3d{margin-left:6px}
 #home-title-sub{font-size:13px;font-weight:800;color:#e8eef6;text-shadow:0 2px 5px #000}
+#credit-line{display:inline-block;font-size:11px;color:#fff;background:rgba(4,16,30,0.72);border:1px solid rgba(255,255,255,0.25);border-radius:8px;padding:3px 8px;margin-top:4px;max-width:92vw} /* IMP42-15: 帰属表示（CC-BY含む）が明るい球場背景に埋もれないよう、通算ラインと同じ暗色背景＋11pxへ */
 #home-record-line{font-size:12px;margin-top:5px;background:rgba(4,9,17,.82);border-left:3px solid var(--gold-d);display:inline-block;padding:3px 10px;border-radius:0 6px 6px 0}
 #sb-lines{font-size:10.5px;opacity:.92;margin-top:4px;font-variant-numeric:tabular-nums;white-space:pre;line-height:1.5;border-top:1px solid rgba(255,255,255,.14);padding-top:3px}
 #intro-telop{position:absolute;left:50%;bottom:33%;max-width:94vw;transform:translateX(-50%) skewX(-6deg);z-index:55;pointer-events:none;display:flex;gap:12px;align-items:center;background:linear-gradient(90deg,rgba(3,8,15,.97),rgba(14,32,58,.97) 70%,rgba(14,32,58,.75));border-left:7px solid var(--gold);border-radius:0 8px 8px 0;padding:10px 26px 10px 12px;box-shadow:0 14px 38px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.15);animation:telopIn .34s cubic-bezier(.2,1.4,.4,1)}
