@@ -42,6 +42,10 @@
     <div style="font-size:10px;opacity:.8">最大8時間分まで貯まる</div>
     <button id="btn-idle" class="btn gold">受け取る</button>
   </div>
+  <div id="home-guide" class="hidden">
+    <div class="hg-text">👋 <b>初めての人へ</b>：試合の進み方・投げる／打つ操作・作戦ボタン・能力の見方をまとめました</div>
+    <div class="hg-btns"><button class="btn gold mini" onclick="openRules()">📖 遊び方・ルールを見る</button><button class="btn mini sub" onclick="dismissGuide()">✕ 閉じる</button></div>
+  </div>
   <nav id="home-menu">
     <button class="menu-btn primary" id="btn-play">⚾ 試合をする<span class="menu-sub" id="play-sub">次の試合へ</span></button>
     <button class="menu-btn" id="btn-season">🏆 シーズン<span class="menu-sub">順位表・日程</span></button>
@@ -52,6 +56,7 @@
     <button class="menu-btn" id="btn-records">📖 記録・殿堂<span class="menu-sub">実績と球団史</span></button>
     <button class="menu-btn" id="btn-missions">🎯 ミッション<span class="menu-sub" id="missions-sub">毎日3つ</span></button>
   </nav>
+  <div id="home-ad" class="hidden" aria-label="広告"></div>
   <div id="home-next"></div>
   <div id="home-news"></div>
 </section>

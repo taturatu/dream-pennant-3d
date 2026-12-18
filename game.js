@@ -339,7 +339,7 @@ function newSave(){
   players[0].name='小林 タツ'; players[0].skill='サヨナラ男'; players[0].hero=true; // IMP41-4: 主人公の識別は名前でなく hero フラグにする（同名の別人が放出・引退から不死化していた）
   const st={year:1,gameNo:1,phase:'season',coins:600,tp:20,fans:1500,stadiumLv:1,
     players,standings:null,career:{wins:0,losses:0,draws:0,titles:0,japan:0,seasons:0,hits:0,hr:0,ks:0,games:0},
-    hof:[],ach:[],missions:null,lastIdle:Date.now(),news:['球団創設！ ドリームスターズの長い物語が始まる。'],rival:'戸郷翔征',hrRace:null,settings:{se:1,crowd:1,mute:false},tutoDone:false,scoutPity:0,
+    hof:[],ach:[],missions:null,lastIdle:Date.now(),news:['球団創設！ ドリームスターズの長い物語が始まる。'],rival:'戸郷翔征',hrRace:null,settings:{se:1,crowd:1,mute:false},tutoDone:false,rulesSeen:false,scoutPity:0, /* IMP44: 初回ガイド（ルール説明）を見たかどうか */
     champYear:[],photos:{}}; // IMP40-20: 読み書きの無いデッドフィールド playoff を新セーブから外した（旧セーブ分は load の既知キー整理で落ちる）
   st.standings=freshStandings();
   return st;
@@ -453,7 +453,7 @@ function loadFrom(useBak){
     {let _pt=0;Object.keys(S.photos).sort((a,b)=>S.photos[b].length-S.photos[a].length).forEach(k=>{_pt+=S.photos[k].length;if(_pt>4200000)delete S.photos[k];});} // IMP39-1: 合計も onPhotoFile の上限（4.2M文字）に揃え、大きい順に削る（恒常的なセーブ失敗を防ぐ） // 写真の値も文字列だけにする（オブジェクト値が混ざると photoOf がそのまま返し、似顔絵 img の src が「[object Object]」になって顔が壊れた）
     // 写真キーの id 化（D5）：在籍選手の名前キー写真を id キーへ移し、名前キーは殿堂表示用に残さない（同名新人への引き継ぎ防止）
     S.players.forEach(p=>{if(p.id!=null&&S.photos[p.name]&&!S.photos['id'+p.id]&&!(S.hof||[]).some(h=>h.name===p.name)){S.photos['id'+p.id]=S.photos[p.name];delete S.photos[p.name];}}); // 殿堂入り選手と同名の現役選手がいる場合、殿堂表示用の名前キー写真は移さない（移すと殿堂の顔が消え、無関係な現役選手が引退選手の写真を引き継いだ）
-    if(!S.settings||typeof S.settings!=='object'||Array.isArray(S.settings))S.settings={se:1,crowd:1,mute:false};Object.keys(S.settings).forEach(k=>{if(!['se','crowd','speed','mute','vib','fx','telop'].includes(k))delete S.settings[k];}); // IMP41-7: settings の未知サブキーも落とす（IMP40-11 の掃除はトップレベルだけで、巨大な未知サブキーが毎回の保存に残り続けていた）
+    if(!S.settings||typeof S.settings!=='object'||Array.isArray(S.settings))S.settings={se:1,crowd:1,mute:false};Object.keys(S.settings).forEach(k=>{if(!['se','crowd','speed','mute','vib','fx','telop','ads'].includes(k) /* IMP44: 広告表示設定 ads も既知サブキーに含める */)delete S.settings[k];}); // IMP41-7: settings の未知サブキーも落とす（IMP40-11 の掃除はトップレベルだけで、巨大な未知サブキーが毎回の保存に残り続けていた）
     Object.keys(S.photos||{}).forEach(k=>{if(!(/^id\d+$/.test(k)||k.length<=40))delete S.photos[k];}); // IMP41-7: 写真キーも id<数値> 形式か40文字以下の名前キーだけ残す（巨大キー名が無制限に通っていた）
     if(!(S.scoutPity>=0)||!isFinite(S.scoutPity))S.scoutPity=0;if(typeof S.scoutPity==='number')S.scoutPity=Math.min(30,Math.floor(S.scoutPity)); // IMP41-8: 天井カウントは 0〜30 へ丸める（上限がなく 1000000000 がスカウト画面に生値表示されていた。30到達分は次回抽選で消費される） // scoutPity も数値修復する（文字列だと天井カウントが文字列連結で壊れた）。小数も整数化する（「天井まであと 12.5 回」表示の防止）。settings の型も検証する（文字列だと S.settings.se=1 の代入が例外になっていた）
     S.players.forEach(p=>{if(p&&typeof p==='object')p.retired=false;});
@@ -482,7 +482,7 @@ function loadFrom(useBak){
         S.news.unshift('⚠ 前回の試合は途中で終了したため、敗戦として記録した。');
       }
     }
-    {const _known=new Set(['year','gameNo','phase','coins','tp','fans','stadiumLv','players','standings','career','hof','ach','missions','lastIdle','news','rival','hrRace','settings','tutoDone','scoutPity','champYear','photos','nextOpp','streak','prevRankSnap','_sort','_rosterFilter','_rosterTab','_rosterQuery','lastSave','v2','idleAccrued','idleBankMins','matchLive','tutoBat','tutoDef','campYear','tradeYear','draftList','_fireworks','_night','_fireworksSpin']);Object.keys(S).forEach(k=>{if(!_known.has(k))delete S[k];});} // IMP40-11/20: 未知のトップレベルキーは落とす（復元で混入した巨大キーが毎回の保存に含まれ続け quota を圧迫していた。playoff 等のデッドキーもここで落ちる）
+    {const _known=new Set(['year','gameNo','phase','coins','tp','fans','stadiumLv','players','standings','career','hof','ach','missions','lastIdle','news','rival','hrRace','settings','tutoDone','rulesSeen','scoutPity','champYear' /* IMP44: rulesSeen も既知キーに含める（未知キー掃除で消えると初回ガイドが毎回出る） */,'photos','nextOpp','streak','prevRankSnap','_sort','_rosterFilter','_rosterTab','_rosterQuery','lastSave','v2','idleAccrued','idleBankMins','matchLive','tutoBat','tutoDef','campYear','tradeYear','draftList','_fireworks','_night','_fireworksSpin']);Object.keys(S).forEach(k=>{if(!_known.has(k))delete S[k];});} // IMP40-11/20: 未知のトップレベルキーは落とす（復元で混入した巨大キーが毎回の保存に含まれ続け quota を圧迫していた。playoff 等のデッドキーもここで落ちる）
     if(S._sort!=null&&!['ovr','lv','age','hr','form','pos','season'].includes(S._sort))delete S._sort; // IMP35-1: 'season'（今季成績順）も正規値に含める // 並び替えキーの不正値は捨てる（残すと選手一覧のセレクト表示と実際の並びが食い違った）
     if(S._rosterFilter!=null&&!['all','LEGEND','SSR','SR','R','N','inj','real'].includes(S._rosterFilter))delete S._rosterFilter; // 絞り込みの不正値は捨てる（未知の値はレア度一致として扱われ全選手が空表示になり、select表示の「絞り込みなし」と食い違った）
     if(S._rosterTab!=null&&!['all','B','P'].includes(S._rosterTab))delete S._rosterTab; // タブの不正値は捨てる（残すと3ボタンとも未選択になり、空セクションの理由文も出なかった）
@@ -491,7 +491,7 @@ function loadFrom(useBak){
     if(S.nextOpp!=null){const no=S.nextOpp;const o=no&&no.opp;const okN=!!(no&&typeof no==='object'&&typeof no.key==='string'&&(typeof no.label==='string'&&/^(シーズン第\d+戦|クライマックス・ファイナル|日本シリーズ改め 世界一決定戦)$/.test(no.label))&&(no.oppDef==null||(typeof no.oppDef==='object'&&!Array.isArray(no.oppDef)&&typeof no.oppDef.name==='string'&&typeof no.oppDef.short==='string'&&typeof no.oppDef.color==='number'&&isFinite(no.oppDef.color)&&(no.oppDef.realTeam==null||typeof no.oppDef.realTeam==='string'))) /* IMP40-1/2 */&&o&&typeof o==='object'&&Array.isArray(o.batters)&&o.batters.length===9&&o.batters.every(b=>b&&typeof b==='object'&&typeof b.name==='string'&&(typeof b.id==='string'||(typeof b.id==='number'&&isFinite(b.id)))&&['meet','pow','run','def'].every(k=>isFinite(b[k])&&b[k]>=0&&b[k]<=99)&&['捕手','一塁','二塁','三塁','遊撃','左翼','中堅','右翼','投手','DH','控え'].includes(b.pos)&&(b.skill==null||SKILLS.includes(b.skill)||b.skill==='二刀流'||b.skill==='お化けフォーク'))&&typeof o.name==='string'&&typeof o.short==='string'&&(o.fieldAssign==null||(typeof o.fieldAssign==='object'&&!Array.isArray(o.fieldAssign)))&&o.pitcher&&typeof o.pitcher==='object'&&typeof o.pitcher.name==='string'&&(o.pitcher.skill==null||SKILLS.includes(o.pitcher.skill)||o.pitcher.skill==='二刀流'||o.pitcher.skill==='お化けフォーク')&&['vel','ctl','brk','sta'].every(k=>isFinite(o.pitcher[k])&&o.pitcher[k]>=0&&o.pitcher[k]<=99)&&(isFinite(o.str)&&o.str>=20&&o.str<=120)); /* IMP40-2: 総合力は生成範囲（20〜120）だけ通す（範囲なしだと報酬倍率が爆発した） */if(okN)_nextOppCache=no;else S.nextOpp=null;} // IMP38-3: 次戦相手の検証を打者の能力値・守備位置・特技、チーム名/略称、守備配置マップまで広げる（従来は名前だけで、壊れた能力値が試合中の打撃判定を NaN 化していた。1つでも欠けたらキャッシュを捨てて再生成に倒す） // IMP36-3: 次戦相手キャッシュは中身（打線9人の名前・先発の能力値・総合力）まで検証する（外形だけだと batters:[] 等が通って試合開始直後に例外になった） // 次戦相手の生成済みキャッシュを復元する（形が壊れていたら捨てて再生成に任せる）
     ['se','crowd'].forEach(k=>{if(typeof S.settings[k]==='string'&&S.settings[k].trim()!==''&&isFinite(S.settings[k]))S.settings[k]=Number(S.settings[k]);}); // 音量の数値文字列も数値へ直す（範囲チェックは文字列でも素通りするが、volMul の戻りが文字列になり音量計算が文字列連結側に倒れる経路があった）
     if(!(S.settings.se>=0&&S.settings.se<=1))S.settings.se=1;if(!(S.settings.crowd>=0&&S.settings.crowd<=1))S.settings.crowd=1;
-    if(!(S.settings.speed>=1&&S.settings.speed<=3)||!isFinite(S.settings.speed))S.settings.speed=1;else S.settings.speed=Math.round(S.settings.speed);S.settings.mute=!!S.settings.mute;S.settings.vib=S.settings.vib!==false;S.tutoDone=S.tutoDone===true;S.tutoBat=S.tutoBat===true;S.tutoDef=S.tutoDef===true;if(S.tutoBat&&S.tutoDef)S.tutoDone=true; // IMP41-1: tutoBat/tutoDef も tutoDone と同じ厳密な真偽正規化をする（IMP40-11の既知キー集合から tutoDef が漏れて load のたびに削除され、守備チュートリアルが出直し続け tutoDone も立たなかった） // IMP38-14: 振動設定も正規化する（未設定は ON 扱い、明示 false の時だけ OFF） // IMP37-4: チュートリアル済みフラグは boolean の true の時だけ済み扱いにする（!! 変換では文字列 'false' も truthy で true 化し、初回ガイドが二度と出なかった。本物でない値は「未済」に倒して出し直す）
+    if(!(S.settings.speed>=1&&S.settings.speed<=3)||!isFinite(S.settings.speed))S.settings.speed=1;else S.settings.speed=Math.round(S.settings.speed);S.settings.mute=!!S.settings.mute;S.settings.vib=S.settings.vib!==false;S.tutoDone=S.tutoDone===true;S.tutoBat=S.tutoBat===true;S.tutoDef=S.tutoDef===true;S.rulesSeen=S.rulesSeen===true; /* IMP44 */ if(S.tutoBat&&S.tutoDef)S.tutoDone=true; // IMP41-1: tutoBat/tutoDef も tutoDone と同じ厳密な真偽正規化をする（IMP40-11の既知キー集合から tutoDef が漏れて load のたびに削除され、守備チュートリアルが出直し続け tutoDone も立たなかった） // IMP38-14: 振動設定も正規化する（未設定は ON 扱い、明示 false の時だけ OFF） // IMP37-4: チュートリアル済みフラグは boolean の true の時だけ済み扱いにする（!! 変換では文字列 'false' も truthy で true 化し、初回ガイドが二度と出なかった。本物でない値は「未済」に倒して出し直す）
     if(!S.v2){ // v2移行：順位表のチーム名を実在チームへ差し替え（勝敗は引き継ぐ）
       if(S.standings)CPU_TEAMS.forEach((t,i)=>{if(S.standings[i+1])S.standings[i+1].name=t.name;});
       S.v2=1;setTimeout(()=>save(),500);
@@ -1147,6 +1147,8 @@ function showHome(){
   $('hud-season').style.visibility='visible';
   $('screen-game').classList.add('hidden');$('screen-panel').classList.add('hidden');$('screen-home').classList.remove('hidden');
   setCam('hub');buildStadium();refreshHUD();
+  {const g=$('home-guide');if(g)g.classList.toggle('hidden',!!(S&&S.rulesSeen));} /* IMP44: 初回ガイドカードはルールを見たら消える */
+  try{Ads.renderBanner();}catch(e){} /* IMP44: ホーム下部の広告バナー */
   const hn=$('home-next'); // ホームの次戦プレビュー帯（シーズンパネルを開かなくても相手と先発が分かるように）
   if(hn){try{
     if(S.phase==='season'){const oi=nextOppInfo();const od=oi.oppDef;const opp=oi.opp;const ms=myStarter();
@@ -1641,8 +1643,50 @@ function settingsHtml(){return '<p>🔊 音量 SE <input type="range" aria-label
   '<p>📳 振動 <button class="btn mini" onclick="toggleVib()">'+((S.settings&&S.settings.vib===false)?'OFF（タップでON）':'ON（タップでOFF）')+'</button></p>'+
   '<p>🎆 勝利の花火 <button class="btn mini" onclick="toggleFx()">'+((S.settings&&S.settings.fx===false)?'OFF（タップでON）':'ON（タップでOFF）')+'</button> <span class="small">花火が重い端末ではOFFがおすすめ</span></p>'+
   '<p>📺 大テロップ <button class="btn mini" onclick="toggleTelop()">'+((S.settings&&S.settings.telop===false)?'OFF（タップでON）':'ON（タップでOFF）')+'</button> <span class="small">本塁打などの大きな演出文字</span></p>'+
+  '<p>📢 広告表示 <button class="btn mini" onclick="toggleAds()">'+((S.settings&&S.settings.ads===false)?'OFF（タップでON）':'ON（タップでOFF）')+'</button> <span class="small">ホーム画面のバナーと、試合終了後の広告（3試合に1回まで）</span></p>'+ /* IMP44 */
   '<p class="small">端末の「動きを減らす」設定では振動・花火・バナーは自動で控えめになる。アプリ版 v'+(window.NativeApp?NativeApp.appVersion():'Web')+'</p>';}
 function renderSettings(){openPanel('⚙ 設定',settingsHtml());} // IMP41-16: 設定をヘルプ最下部から独立させ、ホームメニューから直接開けるようにした
+/* ============================================================
+   広告（IMP44）
+   自作の広告枠フレームワーク。現在のクリエイティブは自社コンテンツの
+   ハウス広告（ゲーム内機能への案内）。実ネットワーク（AdMob / AdSense 等）を
+   つなぐ場合は AD_CREATIVES の取得部分をネットワーク側へ差し替え、
+   表示位置・頻度制御（Ads 本体）はそのまま使う想定。
+   表示場所：ホーム画面のバナー（メニュー下）／試合終了後のインタースティシャル。
+   頻度：インタースティシャルは3試合に1回まで＋前回から2分以上空ける。
+   設定（settings.ads）で丸ごと OFF にできる。
+   ============================================================ */
+const AD_KEY='dreamPennant3D_ads';
+const AD_CREATIVES=[
+ {icon:'🔍',title:'スカウトで LEGEND を狙え！',body:'30回でSSR以上が確定（天井）。コインを貯めて一気に引くのがコツ。',cta:'スカウトへ',go:function(){renderScout();}},
+ {icon:'🏟️',title:'球場を育てると収入アップ',body:'球場Lvが上がると観客収入も増える。Lv3からは開閉式ドームに！',cta:'球場へ',go:function(){renderStadium();}},
+ {icon:'🎯',title:'ミッションで毎日コイン',body:'毎日3つのミッション。試合・特訓・スカウトで達成して報酬ゲット。',cta:'ミッションへ',go:function(){renderMissions();}},
+ {icon:'💪',title:'特訓でエースを育てよう',body:'TPで能力アップ。覚醒特訓は成功率65%で大きく伸びる！',cta:'選手・育成へ',go:function(){renderRoster();}},
+];
+let _adState=null,_adBannerIdx=0,_adBannerTimer=null,_adBannerClosed=false;
+function adState(){if(_adState)return _adState;try{_adState=JSON.parse(localStorage.getItem(AD_KEY)||'null');}catch(e){_adState=null;}if(!_adState||typeof _adState!=='object')_adState={matches:0,lastInter:0,inter:0};if(typeof _adState.matches!=='number'||!isFinite(_adState.matches))_adState.matches=0;if(typeof _adState.lastInter!=='number'||!isFinite(_adState.lastInter))_adState.lastInter=0;return _adState;}
+function adSave(){try{localStorage.setItem(AD_KEY,JSON.stringify(adState()));}catch(e){}}
+function adsOn(){return !(S&&S.settings&&S.settings.ads===false);}
+function toggleAds(){if(!S.settings)S.settings={se:1,crowd:1,mute:false};touch();S.settings.ads=S.settings.ads===false?true:false;save();renderSettings();if(adsOn())Ads.renderBanner();else{const b=$('home-ad');if(b)b.classList.add('hidden');}toast(S.settings.ads?'広告表示 ON':'広告表示 OFF');} /* IMP44 */
+const Ads={
+ CLOSE_SEC:3, /* インタースティシャルを閉じられるようになるまでの秒数 */
+ creativeHtml:function(c,big){return '<div class="ad-creative'+(big?' big':'')+'"><span class="ad-label">広告</span><div class="ad-icon">'+c.icon+'</div><div class="ad-main"><div class="ad-title">'+c.title+'</div><div class="ad-body">'+c.body+'</div></div>'+(big?'':'<button class="btn mini gold ad-cta" onclick="Ads.go('+AD_CREATIVES.indexOf(c)+')">'+c.cta+'</button>')+'</div>';},
+ go:function(i){const c=AD_CREATIVES[i];if(c&&c.go)c.go();},
+ renderBanner:function(){const b=$('home-ad');if(!b)return;if(!adsOn()||_adBannerClosed){b.classList.add('hidden');return;}const c=AD_CREATIVES[_adBannerIdx%AD_CREATIVES.length];b.innerHTML=Ads.creativeHtml(c,false)+'<button class="ad-x" aria-label="広告を閉じる" onclick="Ads.closeBanner()">✕</button>';b.classList.remove('hidden');
+   if(!_adBannerTimer)_adBannerTimer=setInterval(function(){if($('screen-home').classList.contains('hidden')||_adBannerClosed||!adsOn())return;_adBannerIdx++;Ads.renderBanner();},25000);}, /* ホーム表示中だけ25秒ごとにクリエイティブを回す */
+ closeBanner:function(){_adBannerClosed=true;const b=$('home-ad');if(b)b.classList.add('hidden');},
+ noteMatchEnd:function(){const st=adState();st.matches++;adSave();},
+ maybePostMatch:function(){ /* 試合終了後だけ。3試合に1回・前回から2分以上・最初の2試合は出さない。「次の試合へ」経由は _skipPostAd で抑止 */
+   if(!adsOn())return;if(window._skipPostAd){window._skipPostAd=false;return;}
+   const st=adState();if(st.matches<3||st.matches%3!==0)return;if(Date.now()-(st.lastInter||0)<120000)return;
+   st.lastInter=Date.now();st.inter=(st.inter||0)+1;adSave();Ads.showInterstitial();},
+ showInterstitial:function(){const c=AD_CREATIVES[Math.floor(Math.random()*AD_CREATIVES.length)];
+   modal('📺 広告',Ads.creativeHtml(c,true)+'<div class="center" style="margin-top:8px"><button class="btn gold" onclick="Ads.goFromInter('+AD_CREATIVES.indexOf(c)+')">'+c.cta+'</button></div>',null,'閉じる');
+   const okB=$('btn-modal-ok');if(!okB)return;let n=Ads.CLOSE_SEC;if(n<=0){okB.disabled=false;okB.textContent='閉じる';return;} /* 0秒設定なら最初から閉じられる */ okB.disabled=true;okB.textContent='あと'+n+'秒';
+   const gen=(window._adGen=(window._adGen||0)+1);
+   const iv=setInterval(function(){if(window._adGen!==gen||$('modal').classList.contains('hidden')||($('modal-title')&&$('modal-title').textContent.indexOf('広告')<0)){clearInterval(iv);return;}n--;if(n<=0){clearInterval(iv);okB.disabled=false;okB.textContent='閉じる';}else okB.textContent='あと'+n+'秒';},1000);},
+ goFromInter:function(i){window._adGen=(window._adGen||0)+1;closeModal();Ads.go(i);},
+};
 function toggleVib(){if(!S.settings)S.settings={se:1,crowd:1,mute:false};touch();S.settings.vib=S.settings.vib===false?true:false;save();if($('panel-title')&&$('panel-title').textContent.indexOf('設定')>=0)renderSettings();else renderHelp();toast(S.settings.vib?'振動 ON':'振動 OFF');} // IMP38-14: 振動の ON/OFF 設定（従来は切る手段がなかった）
 function exportSave(){ // セーブの書き出し（H17：端末交換で一生分のセーブが消えるのを防ぐ）。ネイティブ prompt は使わずゲーム内モーダルに統一する（H15/H16の流れ。WebViewでは prompt が止まることがある）
   save(); // 書き出し前に最新の進行を保存してから読み直す（従来は localStorage を直接読んでいたため、未保存の変更が含まれない古いセーブをバックアップとして保管してしまう穴があった）
@@ -1671,8 +1715,20 @@ function confirmResetSave(){ // データ初期化の確認もゲーム内モー
 }
 function restoreCorrupt(){try{const c=JSON.parse(localStorage.getItem(SAVE_KEY+'_corrupt')||'null');if(!c||(!c.main&&!c.bak)){toast('退避データが見つからない');return;}if(c.main)localStorage.setItem(SAVE_KEY,c.main);else if(c.bak)localStorage.setItem(SAVE_KEY,c.bak);toast('📥 退避データからの復元を試す。再読み込みする');setTimeout(()=>location.reload(),600);}catch(e){toast('退避データを読み込めなかった');}} // IMP41-17: 破損時に退避した元データを、通常の load 修復経路へ流して復元を試す
 function doResetSave(){localStorage.removeItem(SAVE_KEY);localStorage.removeItem(SAVE_KEY+'_bak');localStorage.removeItem(SAVE_KEY+'_corrupt');location.reload();} // バックアップ側も消す（残すと復旧と紛らわしい）。破損退避（_corrupt）も消す（残すと「最初から」のつもりでも古い破損データが端末に残り続けた）
+/* IMP44: 初めての人向けルール説明（フィードバック「ルール説明がないからわからない」を受けて新設。ヘルプ冒頭に常設し、初回はホームのガイドカードからも誘導する） */
+const RULES_HTML='<h3 style="margin:2px 0 6px">📖 はじめての人へ（ルールと遊び方）</h3>'+
+'<p><b>このゲームの流れ：</b>あなたは球団の監督。試合でコインとTP（特訓ポイント）を稼ぎ、スカウトで選手を集めて特訓で育てる。レギュラーシーズン24試合→上位3チームでクライマックス→勝てば日本シリーズ→オフにドラフト・加齢・引退→次の年へ、を繰り返す一生ループだよ。</p>'+
+'<p><b>試合の進み方：</b>試合は<b>6回制</b>。表があなたの守備（投げる側）、裏があなたの攻撃（打つ側）。3アウトで攻守交代し、相手より多く点を取れば勝ち。同点なら延長に入り、延長は無死二塁から始まるタイブレーク。</p>'+
+'<p><b>⚾ 投げる側（守備・表）の操作：</b>①球種ボタンを選ぶ（数字キー1〜9でも可）→②狙うコースを3×3マスで選ぶ（任意、もう一度押すと解除）→③メーターが動き出したら金色ゾーンで「🎯 リリース！」（Spaceでも可）。金ゾーンで止めるほど狙い通りの良い球になる。球種は全10種：ストレート（速い真っすぐ）／スライダー（横に曲がる）／カーブ（遅く大きく曲がる）／フォーク・スプリット（手元で落ちる）／シュート・シンカー（利き腕側に食い込む）／カットボール（小さく鋭く曲がる）／チェンジアップ（緩急でタイミングを外す）／ナックル（無回転で揺れる）。投手ごとに投げられる球種は違う。隅を狙うと空振りを奪いやすい反面、芯で捉えられると痛打されやすい。</p>'+
+'<p><b>🏏 打つ側（攻撃・裏）の操作：</b>相手投手が投げたら、右下のゾーンに白いボールの到達点が流れる。金のリング（ミートカーソル）を指ドラッグ（矢印キーでも可）で到達点に重ね、ボールが届く瞬間に「🏏 スイング！」（Spaceでも可）。芯で捉えると強い打球に、早いとレフト方向・遅いとライト方向へ流れる。振らずに「見送る」とボール／ストライク判定（Vキー）。「バント」は走者を確実に進める代わりに打球は弱くなる（Bキー）。</p>'+
+'<p><b>🧤 守備・捕手の動き：</b>守備は自動で、野手が打球を追って捕球・送球する。捕手はあなたが狙ったコースにミットを構えるので、守備側の操作は実質「球種・コース・リリース精度」の3つ。守備位置は本職優先で自動配置され、本職と違う位置が多いと打たれやすくなる（選手カードに出る位置が本職）。</p>'+
+'<p><b>🎯 作戦ボタンの意味：</b>代打＝控えの強打者を打席へ（1試合1回）／代走＝俊足の控えを走者へ（1試合1回）／💨盗塁＝走者が次の塁を狙う（1球に1回、走力で成功率が変わる）／敬遠＝強打者を歩かせて塁を埋める（守備時、次の打席まで再使用不可）／🔄継投＝先発から控え投手へ交代（1試合2回まで）／⏩この回をシミュ・⏭️試合終了までシミュ＝経過を自動で進める／速度＝演出の速さを1〜3倍に切替／📷視点切替＝カメラ変更／棄権＝その試合を敗戦として終える。</p>'+
+'<p><b>📊 選手の能力の見方：</b>能力は20〜99で高いほど強い。<b>投手</b>は「球速＝球の速さ（空振りを取りやすい）／制球＝狙ったコースからブレにくい／変化＝変化球のキレ／体力＝疲れ始めるまでの球数」の4つ。<b>打者</b>は「ミート＝バットに当てる力／パワー＝長打・本塁打の力／走力＝足の速さ（盗塁・内野安打）／守備＝守りのうまさ」の4つ。二刀流は両方の能力を持つ。ほかにLv（経験で成長）、調子（±で一時的に上下）、特技（選手ごとの強み。下の「特技の効果」参照）、レア度（N＜R＜SR＜SSR＜LEGEND）がある。選手カードのバーの長さがそのまま強さだよ。</p>';
+function openRules(){if(S&&!S.rulesSeen){S.rulesSeen=true;save();}const g=$('home-guide');if(g)g.classList.add('hidden');renderHelp();} /* IMP44: ホームの初回ガイドカードから */
+function dismissGuide(){if(S&&!S.rulesSeen){S.rulesSeen=true;save();}const g=$('home-guide');if(g)g.classList.add('hidden');} /* IMP44 */
 function renderHelp(){
-  openPanel('？ 遊び方','<p><b>攻撃：</b>投手が投げたら、ボールがホームに届く瞬間に「スイング！」をタップ。ジャストだと強い打球。早いとレフト方向、遅いとライト方向へ流れる。見送ればボール/ストライク判定。キーボードでは Space=スイング／V=見送り／B=バントでも操作できる。守備は数字キーで球種を選び、メーター計測中に Space でリリースできる。</p>'+
+  if(S&&!S.rulesSeen){S.rulesSeen=true;save();const g=$('home-guide');if(g)g.classList.add('hidden');} /* IMP44: ヘルプを開いたら初回ガイドカードは役目を終える */
+  openPanel('？ 遊び方',RULES_HTML+'<p><b>攻撃：</b>投手が投げたら、ボールがホームに届く瞬間に「スイング！」をタップ。ジャストだと強い打球。早いとレフト方向、遅いとライト方向へ流れる。見送ればボール/ストライク判定。キーボードでは Space=スイング／V=見送り／B=バントでも操作できる。守備は数字キーで球種を選び、メーター計測中に Space でリリースできる。</p>'+
   '<p><b>守備：</b>球種を選んで、メーターが金色ゾーンで止まるように「🎯 リリース！」。完璧な投球ほど三振と弱い打球が増える。先発が疲れたら「🔄 継投」で控え投手に交代できる（1試合2回まで）。球種は数字キー（1〜9）でも選べる。</p>'+
   '<p><b>盗塁：</b>攻撃時、走者が一塁/二塁にいて次の塁が空いている時に「💨 盗塁」。成功率は走者の走力で決まる。失敗すると走者がアウトになる。</p>'+
   '<p><b>作戦ボタン：</b>守備時の「敬遠」は強打者との勝負を避けて塁を埋める（次の打席まで再使用できない）。攻撃時の「代走」は俊足の控えを走者に入れる（1試合1回まで）。「代打」は控えの強打者を打席へ送る（1試合1回まで、現打者より十分に強い控えがいる時だけ起用できる）。盗塁は投球と投球の間に、1球につき1回だけ試せる。</p>'+
@@ -2924,7 +2980,7 @@ function finishMatch(){
   if(win)S.streak=(S.streak&&S.streak.t==='W')?{t:'W',n:S.streak.n+1}:{t:'W',n:1};
   else if(draw)S.streak=null;
   else S.streak=(S.streak&&S.streak.t==='L')?{t:'L',n:S.streak.n+1}:{t:'L',n:1};
-  S.career.games++;if(win)S.career.wins++;else if(draw)S.career.draws++;else S.career.losses++;
+  Ads.noteMatchEnd(); /* IMP44: 広告の頻度制御用に完了試合数を数える */ S.career.games++;if(win)S.career.wins++;else if(draw)S.career.draws++;else S.career.losses++;
   if(!noReward){missionAdd('play',1);if(win)missionAdd('win',1);missionAdd('hit',M.teamHits);missionAdd('hr',M.teamHr);missionAdd('k',M.teamK);if(M.score.me>=3)missionAdd('run',1);} // IMP39-9
   if(win){sfx('fanfare');vib('0,60,40,60,40,120');}else sfx('out');
   try{if(window.NativeApp)NativeApp.keepAwake(false);}catch(e){}
@@ -2974,10 +3030,10 @@ function finishMatch(){
    '<div class="center"><b style="font-size:22px">'+esc(M.opp.short)+' '+M.score.cpu+' - '+M.score.me+' あなた</b><br>'+lsHtml+
    ((M.highlights&&M.highlights.length)?'<span class="small">🌟 ハイライト：'+M.highlights.slice(0,3).map(x=>esc(x.indexOf('⭐ ')===0?x:((M.opp&&M.opp.short)||'相手')+'：'+x)).join(' ／ ') /* IMP39-23 */+'</span><br>':'')+ // IMP38-16: 結果モーダルに本塁打のハイライトも出す（従来は集計数字だけで試合の山場が残らなかった）
    'ヒット'+M.teamHits+'本 / 本塁打'+M.teamHr+'本 / 奪三振'+M.teamK+' / 相手安打'+(M.cpuHits||0)+'本<br>'+
-   ((mvp.p&&mvp.v>0)?'🏅 MVP：'+esc(mvp.p.name)+(mvp.pitcher?'（投手）':'')+'（+50コイン）<br>':'')+((phaseMul>1||oppMul>1)?'<span class="small">報酬倍率：'+(phaseMul>1?('短期決戦 ×'+phaseMul+' '):'')+(oppMul>1?('格上ボーナス ×'+oppMul.toFixed(2)):'')+'</span><br>':'')+perfHtml+perfPitch+perfCpu+'<br><button class="btn mini" onclick="showLastLog()">📜 実況ログを見る</button> <button class="btn mini" onclick="shareResult()">📤 結果を共有</button> <button class="btn gold mini" onclick="closeModal();setTimeout(()=>{if(S.phase===\'draft\')openDraft();else startMatch();},60)">⚾ 次の試合へ</button><br>'+
+   ((mvp.p&&mvp.v>0)?'🏅 MVP：'+esc(mvp.p.name)+(mvp.pitcher?'（投手）':'')+'（+50コイン）<br>':'')+((phaseMul>1||oppMul>1)?'<span class="small">報酬倍率：'+(phaseMul>1?('短期決戦 ×'+phaseMul+' '):'')+(oppMul>1?('格上ボーナス ×'+oppMul.toFixed(2)):'')+'</span><br>':'')+perfHtml+perfPitch+perfCpu+'<br><button class="btn mini" onclick="showLastLog()">📜 実況ログを見る</button> <button class="btn mini" onclick="shareResult()">📤 結果を共有</button> <button class="btn gold mini" onclick="window._skipPostAd=true;closeModal();setTimeout(()=>{if(S.phase===\'draft\')openDraft();else startMatch();},60)">⚾ 次の試合へ</button><br>'+
    (noReward?'⚠ 1打席も完了していない棄権のため、報酬・経験値・TP・ミッションは付かない（敗戦記録のみ）<br>':'')+'獲得：🪙 '+fmt(coinGain)+'コイン（🎟 観客収入 +'+fmt(gate)+' 含む） / 💪 '+fmt(tpGain)+'TP<br>👥 観客動員 '+(fanDelta>=0?'+':'')+fmt(fanDelta)+'人（現在 '+fmt(S.fans)+'人）<br>次の試合：<b>'+esc(nextMatchLabel())+'</b>'+seasonNote+(S.streak&&S.streak.n>=2?'<br>'+(S.streak.t==='W'?'🔥 '+S.streak.n+'連勝中！ 波に乗っている':'❄ '+S.streak.n+'連敗中…次で止めよう'):'')+nextNote+rivalNote+
    (lvUps.length?'<br>⬆️ '+lvUps.join('<br>⬆️ '):'')+(()=>{const ag=(achGot1||[]).concat(achGot2||[]);return ag.length?'<br>🏅 実績達成！ '+ag.map(a=>'「'+esc(a.label)+'」 +'+a.reward+'コイン').join(' ／ '):'';})()+'</div>', // IMP36-4: 実績トーストは結果モーダルの裏に隠れるため、達成と報酬をモーダル本文にも出す
-   ()=>{showHome();});
+   ()=>{showHome();Ads.maybePostMatch(); /* IMP44: ホームへ戻った直後だけ、条件を満たせば広告インタースティシャル */ });
   S.news.unshift(M.label+'：'+M.score.cpu+'-'+M.score.me+'で'+(win?'勝利':draw?'引分':'敗戦')+'。'+(M.teamHr?' 本塁打'+M.teamHr+'本の花火！':''));touch(); // 結果ニュースは最後の save の後に積まれるため、dirty を立て直して自動セーブに拾わせる（従来は保存されないまま終了するとニュースだけ巻き戻った）
   refreshHUD();
 }

@@ -393,6 +393,26 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
   #toast{top:calc(76px + env(safe-area-inset-top))}
 }
 
+/* IMP44: 初回ガイドカードと広告枠 */
+#home-guide{margin:10px auto 0;max-width:680px;background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,.03)),linear-gradient(180deg,rgba(24,64,110,.95),rgba(9,22,40,.95));border:1px solid var(--sky,#54b9ff);border-left:4px solid var(--gold,#ffd94d);border-radius:10px;padding:10px 12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;box-shadow:0 6px 16px rgba(0,0,0,.45)}
+#home-guide.hidden{display:none}
+#home-guide .hg-text{font-size:13px;text-align:left;flex:1 1 260px}
+#home-guide .hg-btns{display:flex;gap:6px}
+#home-ad{position:relative;margin:10px auto 0;max-width:680px}
+#home-ad.hidden{display:none}
+.ad-creative{position:relative;display:flex;gap:10px;align-items:center;background:linear-gradient(180deg,rgba(255,217,77,.13),rgba(255,217,77,.03)),linear-gradient(180deg,rgba(24,46,78,.96),rgba(8,16,29,.96));border:1px solid rgba(255,217,77,.5);border-radius:10px;padding:12px 12px 10px;text-align:left;box-shadow:0 6px 16px rgba(0,0,0,.4)}
+.ad-creative.big{flex-direction:column;text-align:center;padding:20px 16px 14px;gap:6px}
+.ad-label{position:absolute;top:3px;left:8px;font-size:9px;letter-spacing:.18em;opacity:.75}
+.ad-icon{font-size:30px;line-height:1}
+.ad-creative.big .ad-icon{font-size:44px}
+.ad-main{flex:1 1 auto;min-width:0}
+.ad-title{font-weight:800;font-size:15px}
+.ad-creative.big .ad-title{font-size:19px}
+.ad-body{font-size:12px;opacity:.88;margin-top:2px}
+.ad-cta{flex:0 0 auto}
+.ad-x{position:absolute;top:-8px;right:-6px;width:26px;height:26px;border-radius:50%;border:1px solid rgba(255,255,255,.4);background:rgba(10,20,36,.92);color:#fff;font-size:12px;cursor:pointer;z-index:2}
+@media (pointer:coarse){.ad-x{width:34px;height:34px}}
+
 /* IMP39-18: タッチ端末の操作サイズをファイル末尾で再宣言する（IMP38-15 の coarse 44px が、後方の低丈・縦持ちブロックの 32px 再宣言にカスケードで負けていたため。末尾が最終勝ちになる） */
 @media (pointer:coarse){
   .hud-btn{width:44px;height:44px}
