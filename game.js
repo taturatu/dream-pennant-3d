@@ -1643,7 +1643,7 @@ function settingsHtml(){return '<p>🔊 音量 SE <input type="range" aria-label
   '<p>📳 振動 <button class="btn mini" onclick="toggleVib()">'+((S.settings&&S.settings.vib===false)?'OFF（タップでON）':'ON（タップでOFF）')+'</button></p>'+
   '<p>🎆 勝利の花火 <button class="btn mini" onclick="toggleFx()">'+((S.settings&&S.settings.fx===false)?'OFF（タップでON）':'ON（タップでOFF）')+'</button> <span class="small">花火が重い端末ではOFFがおすすめ</span></p>'+
   '<p>📺 大テロップ <button class="btn mini" onclick="toggleTelop()">'+((S.settings&&S.settings.telop===false)?'OFF（タップでON）':'ON（タップでOFF）')+'</button> <span class="small">本塁打などの大きな演出文字</span></p>'+
-  '<p>📢 広告表示 <button class="btn mini" onclick="toggleAds()">'+((S.settings&&S.settings.ads===false)?'OFF（タップでON）':'ON（タップでOFF）')+'</button> <span class="small">ホーム画面のバナーと、試合終了後の広告（3試合に1回まで）</span></p>'+ /* IMP44 */
+  '<p>📢 広告表示 <button class="btn mini" onclick="toggleAds()">'+((S.settings&&S.settings.ads===false)?'OFF（タップでON）':'ON（タップでOFF）')+'</button> <span class="small">ホーム画面のバナー、イニング間のスポンサー表示、試合終了後の広告（3試合に1回まで）</span></p>'+ /* IMP44 */
   '<p class="small">端末の「動きを減らす」設定では振動・花火・バナーは自動で控えめになる。アプリ版 v'+(window.NativeApp?NativeApp.appVersion():'Web')+'</p>';}
 function renderSettings(){openPanel('⚙ 設定',settingsHtml());} // IMP41-16: 設定をヘルプ最下部から独立させ、ホームメニューから直接開けるようにした
 /* ============================================================
@@ -1652,8 +1652,8 @@ function renderSettings(){openPanel('⚙ 設定',settingsHtml());} // IMP41-16: 
    ハウス広告（ゲーム内機能への案内）。実ネットワーク（AdMob / AdSense 等）を
    つなぐ場合は AD_CREATIVES の取得部分をネットワーク側へ差し替え、
    表示位置・頻度制御（Ads 本体）はそのまま使う想定。
-   表示場所：ホーム画面のバナー（メニュー下）／試合終了後のインタースティシャル。
-   頻度：インタースティシャルは3試合に1回まで＋前回から2分以上空ける。
+   表示場所：ホーム画面のバナー（メニュー下）／イニング間のスポンサー枠／試合終了後のインタースティシャル。
+   頻度：イニング間は3回と5回の開始前だけ。インタースティシャルは3試合に1回まで＋前回から2分以上空ける。
    設定（settings.ads）で丸ごと OFF にできる。
    ============================================================ */
 const AD_KEY='dreamPennant3D_ads';
@@ -1675,6 +1675,10 @@ const Ads={
  renderBanner:function(){const b=$('home-ad');if(!b)return;if(!adsOn()||_adBannerClosed){b.classList.add('hidden');return;}const c=AD_CREATIVES[_adBannerIdx%AD_CREATIVES.length];b.innerHTML=Ads.creativeHtml(c,false)+'<button class="ad-x" aria-label="広告を閉じる" onclick="Ads.closeBanner()">✕</button>';b.classList.remove('hidden');
    if(!_adBannerTimer)_adBannerTimer=setInterval(function(){if($('screen-home').classList.contains('hidden')||_adBannerClosed||!adsOn())return;_adBannerIdx++;Ads.renderBanner();},25000);}, /* ホーム表示中だけ25秒ごとにクリエイティブを回す */
  closeBanner:function(){_adBannerClosed=true;const b=$('home-ad');if(b)b.classList.add('hidden');},
+ showInningBreak:function(){ /* IMP45: イニング間だけの非モーダルなスポンサー枠。操作は止めず、表示も短時間で消える */
+   if(!adsOn())return false;const box=$('inning-ad');if(!box)return false;const c=AD_CREATIVES[_adBannerIdx++%AD_CREATIVES.length];
+   box.innerHTML='<div class="ad-creative inning"><span class="ad-label">広告</span><div class="ad-icon">'+c.icon+'</div><div class="ad-main"><div class="ad-title">'+c.title+'</div><div class="ad-body">'+c.body+'</div></div><span class="ad-break-note">イニング間スポンサー</span></div>';
+   box.classList.remove('hidden');const gen=(window._inningAdGen=(window._inningAdGen||0)+1);clearTimeout(box._h);box._h=setTimeout(function(){if(window._inningAdGen===gen)box.classList.add('hidden');},1600);return true;},
  noteMatchEnd:function(){const st=adState();st.matches++;adSave();},
  maybePostMatch:function(){ /* 試合終了後だけ。3試合に1回・前回から2分以上・最初の2試合は出さない。「次の試合へ」経由は _skipPostAd で抑止 */
    if(!adsOn())return;if(window._skipPostAd){window._skipPostAd=false;return;}
@@ -1853,7 +1857,7 @@ function startMatch(){
   M={phase:S.phase,label,oppDef,opp:JSON.parse(JSON.stringify(oi.opp)),_oppStarterName:oi.opp.pitcher.name,lineup:buildLineup(),starter:myStarter(),
      inning:1,half:'top',outs:0,balls:0,strikes:0,bases:[null,null,null],score:{me:0,cpu:0},
      li:0,ci:0,busy:false,ballLive:false,ballP:0,swungEarly:false,finished:false,
-     pa:{},cpuPa:{},steals:{},pit:{outs:0,k:0,er:0},teamHits:0,teamHr:0,teamK:0,teamEr:0,maxInn:INN_DEFAULT,lines:{me:[],cpu:[]},gameStats:{},oppPitches:0,myPitches:0,pinchUsed:false,relieved:0,_usedPitchers:[]};
+     pa:{},cpuPa:{},steals:{},pit:{outs:0,k:0,er:0},teamHits:0,teamHr:0,teamXbh:0,teamK:0,teamEr:0,fever:0,feverCoins:0,feverDraws:0,challenge:null,maxInn:INN_DEFAULT,lines:{me:[],cpu:[]},gameStats:{},oppPitches:0,myPitches:0,pinchUsed:false,relieved:0,_usedPitchers:[]};
   const faMine=assignPositions(M.lineup);M.fieldAssign=faMine.assign;M.defMismatch=faMine.mismatch; // 守備位置の割り当て（C2）
   const restGap=S.gameNo-(M.starter.lastPitGame||-99);M.restFatigue=(restGap>=0&&restGap<=1&&S.phase==='season')?15:0; // 先発の休養（E16）。restGap が負（年越し残り等）の時は休養不足にしない負数ガードも併せて入れる
   const forcedNote=lastForcedIds.length?'<br>🩹 人数不足のため故障を押して出場：'+M.lineup.filter(p=>lastForcedIds.includes(p.id)).map(p=>esc(p.name)).join('、'):'';
@@ -1885,12 +1889,14 @@ function beginMatch(inn){
   M.begun=true;S.matchLive={phase:S.phase,gameNo:S.gameNo,year:S.year};save(); // IMP40-3: 試合中フラグを永続化する（終了せずに閉じたら load 側で敗戦精算される）
   try{if(window.NativeApp)NativeApp.keepAwake(true);}catch(e){}
   if(!S.tutoDone&&!S.tutoDef){S.tutoDef=true;if(S.tutoBat)S.tutoDone=true;save();const mRef=M;setTimeout(()=>{if(M===mRef&&!M.finished)toast('📖 守備：球種→メーターを金ゾーンで止めてリリース！',3600);},600);} // IMP40-14: 案内は守備編・打撃編を別々に済みにする（開始直後に一括で済みになり、打撃案内が守備の途中で流れていた）
-  M.maxInn=inn;$('modal').classList.add('hidden');modalCb=null;modalBackSafe=false;
+  M.maxInn=inn;M.challenge=pickMatchChallenge(inn); /* IMP45: 試合ごとの短期目標 */
+  $('modal').classList.add('hidden');modalCb=null;modalBackSafe=false;
   $('hud-season').style.visibility='hidden';
   $('screen-home').classList.add('hidden');$('screen-panel').classList.add('hidden');$('screen-game').classList.remove('hidden');
   S._night=S.stadiumLv>=3&&Math.random()<0.5;buildStadium();setCam('bat');startCrowd();
   say('実況：'+esc(M.label)+'、'+esc(M.opp.name)+'戦、プレイボール！ 先発は'+esc(M.starter.name)+'！');
   updateSB();later(nextPA,800);
+  if(M.challenge)setTimeout(()=>{if(M&&!M.finished)toast('🎯 試合チャレンジ：'+M.challenge.label+'（報酬'+M.challenge.reward+'コイン）',3600);},900); /* IMP45 */
 }
 let cmtLog=[]; // IMP38-16: 実況の履歴（最新60件）。say は表示を上書きするため、振り返り用に別途貯める
 function say(html){const c=$('commentary');if(window._cmtLogMode){c.innerHTML=c.innerHTML?c.innerHTML+'<br>'+html:html;}else c.innerHTML=html;c.scrollTop=c.scrollHeight;const t=String(html).replace(/<[^>]+>/g,'').trim();if(t){cmtLog.push(t);if(cmtLog.length>60)cmtLog.shift();}} // 実況が溜まったら最新行が見えるよう末尾へ自動スクロール。ログ表示中は上書きせず追記する
@@ -1928,6 +1934,7 @@ function updateSB(){
   $('sb-bases').innerHTML='<span class="bs-wrap"><i class="bs-d b2'+(M.bases[1]?' on':'')+'"></i><i class="bs-d b1'+(M.bases[0]?' on':'')+'"></i><i class="bs-d b3'+(M.bases[2]?' on':'')+'"></i></span>'+(mask===0?' 空':mask===7?' 満塁':'');
   const baseNames=['一塁','二塁','三塁'].filter((_,bi)=>M.bases[bi]);
   const sbSit=$('sb-situation');if(sbSit&&typeof sbSit.setAttribute==='function')sbSit.setAttribute('aria-label',M.inning+'回'+(M.half==='top'?'表、守備':'裏、攻撃')+'、'+(M.outs||0)+'アウト、ボール'+(M.balls||0)+'、ストライク'+(M.strikes||0)+'、走者'+(baseNames.length?baseNames.join('・'):'なし')+'、スコア あなた'+M.score.me+'点 対 相手'+M.score.cpu+'点'); // IMP38-12: スコアボードの状況を文章でも読み上げられるようにする（従来は ●○ 記号と塁ダイヤの図形だけで、読み上げでは状況が分からなかった）
+  {const ch=$('sb-challenge');if(ch)ch.textContent=M.challenge?('🎯 '+M.challenge.label+' '+Math.min(challengeProgress(),M.challenge.target)+'/'+M.challenge.target):'🎯 試合チャレンジ';const ff=$('sb-fever-fill');if(ff)ff.style.width=clamp(Math.round(M.fever||0),0,100)+'%';const ft=$('sb-fever-text');if(ft)ft.textContent='🔥熱狂 '+Math.floor(M.fever||0)+'%'+(M.feverCoins?'（+'+M.feverCoins+'）':'');} /* IMP45 */
   if(boardCtx)drawBoard(M.opp.short+' '+M.score.cpu+' - '+M.score.me+' あなた',M.inning+'回'+(M.half==='top'?'表':'裏')+' アウト'+M.outs); // 3Dビジョンにもアウトカウントを表示
 }
 let _sbMemo={key:'',v:null};
@@ -1951,6 +1958,28 @@ function recPA(id,fn){if(!M.pa[id])M.pa[id]={ab:0,h:0,hr:0,rbi:0,sb:0};fn(M.pa[i
 function recCpuPA(id,fn){if(!M.cpuPa)M.cpuPa={};if(!M.cpuPa[id])M.cpuPa[id]={ab:0,h:0,hr:0};fn(M.cpuPa[id]);} // 相手打者の当日成績（N27）
 
 /* --- 走者進塁と結果適用 --- */
+/* --- IMP45: 試合内チャレンジと熱狂フィーバー ---
+   毎試合1つの短期目標を出し、良いプレーで熱狂ゲージが貯まる。
+   ゲージ満タン時の抽選報酬はその場では確定させず、試合完了時の
+   通常報酬へ合算する（途中棄権・未完試合で報酬だけ残らない）。 */
+const MATCH_CHALLENGES=[
+ {key:'xbh',label:'長打を{target}本打つ',targets:{3:1,6:1,9:2},reward:50},
+ {key:'k',label:'三振を{target}つ奪う',targets:{3:2,6:3,9:4},reward:50},
+ {key:'hits',label:'安打を{target}本打つ',targets:{3:3,6:5,9:7},reward:60},
+ {key:'runs',label:'{target}点取る',targets:{3:2,6:3,9:4},reward:60},
+];
+function pickMatchChallenge(inn){const d=MATCH_CHALLENGES[Math.floor(Math.random()*MATCH_CHALLENGES.length)];const target=d.targets[inn]||d.targets[6]||1;return {key:d.key,label:d.label.replace('{target}',target),target:target,reward:d.reward};}
+function challengeProgress(){if(!M||!M.challenge)return 0;if(M.challenge.key==='xbh')return M.teamXbh||0;if(M.challenge.key==='k')return M.teamK||0;if(M.challenge.key==='hits')return M.teamHits||0;if(M.challenge.key==='runs')return M.score?M.score.me:0;return 0;}
+function feverAdd(n){
+  if(!M||M.finished||!(n>0))return;
+  M.fever=Math.max(0,(M.fever||0)+n);
+  while(M.fever>=100){
+    M.fever-=100;M.feverDraws=(M.feverDraws||0)+1;
+    const table=[10,10,15,15,20,20,30,30,50,100];const prize=table[Math.floor(Math.random()*table.length)];M.feverCoins=(M.feverCoins||0)+prize;
+    popupN('🎰 熱狂抽選 +'+prize,'#ffd94d');banner('🔥 フィーバー！ 熱狂抽選 +'+prize+'コイン（試合後加算）',1800);sfx('coin');exciteCrowd(1);
+  }
+  updateSB();
+}
 function applyOutcome(side,outcome){
   const isMe=side==='me';const batter=isMe?curMyBatter():curCpuBatter();
   const b=M.bases;let runs=0;const old=[!!b[0],!!b[1],!!b[2]];
@@ -1995,6 +2024,14 @@ function applyOutcome(side,outcome){
     chargeCpuEr(runs,scoredIds);M.teamEr=(M.teamEr||0)+runs;}
   if(runs>0&&M.lines){const arr=isMe?M.lines.me:M.lines.cpu;arr[M.inning-1]=(arr[M.inning-1]||0)+runs;}
   if(runs>0)sayAdd('🎉 '+runs+'点入った！ スコア '+M.score.cpu+' - '+M.score.me);
+  if(isMe){ /* IMP45: 自軍の良いプレーだけで熱狂ゲージを貯める */
+    if(outcome==='BB')feverAdd(4+runs*8);
+    else if(outcome==='1B')feverAdd(12+runs*8);
+    else if(outcome==='2B')feverAdd(18+runs*8);
+    else if(outcome==='3B')feverAdd(24+runs*8);
+    else if(outcome==='HR')feverAdd(34+runs*8);
+    if(outcome==='2B'||outcome==='3B'||outcome==='HR')M.teamXbh=(M.teamXbh||0)+1;
+  }else if(outcome==='K')feverAdd(14);
   updateRunners3D();updateSB();
   return runs;
 }
@@ -2022,7 +2059,7 @@ function outPlayExtras(isMe,deep,outsBefore){ // 凡退時の併殺と犠牲フ�
     if(isMe){const wasAhead=M.score.me>M.score.cpu;M.score.me++;if(!wasAhead&&M.score.me>M.score.cpu&&M.starter)M._leadPid=M.starter.id;const bt=curMyBatter();recPA(bt.id,r=>{r.rbi++;});const gs=M.gameStats[bt.id]=M.gameStats[bt.id]||{h:0,hr:0,rbi:0,k:0};gs.rbi++;} // 犠飛の勝ち越しも勝ち投手記録の対象（従来はこの経路だけ _leadPid が付かなかった）
     else{const wasCpuAhead=M.score.cpu>M.score.me;M.score.cpu++;if(!wasCpuAhead&&M.score.cpu>M.score.me&&M.starter)M._cpuLeadPid=M.starter.id;chargeCpuEr(1,sacRid!=null?[sacRid]:null);M.teamEr=(M.teamEr||0)+1;} // 犠飛の1点も通常の得点と同じ自責配分にする（生還した三塁走者のIDで判定。従来は三塁走者が継投で残した走者でも現投手の自責になっていた）
     if(M.lines){const arr=isMe?M.lines.me:M.lines.cpu;arr[M.inning-1]=(arr[M.inning-1]||0)+1;}
-    sayAdd('犠牲フライ！ 三塁走者が生還！ スコア '+M.score.cpu+' - '+M.score.me);updateSB();updateRunners3D();return;
+    sayAdd('犠牲フライ！ 三塁走者が生還！ スコア '+M.score.cpu+' - '+M.score.me);if(isMe)feverAdd(10); /* IMP45 */ updateSB();updateRunners3D();return;
   }
   if(M.bases[0]&&Math.random()<0.4){const dpRid=M.bases[0];M.outs++;M.bases[0]=null;inheritedRunnerOut(dpRid);sayAdd('併殺打！ ダブルプレー！');updateSB();updateRunners3D();} // 併殺で消えた走者が継投の残し走者なら自責枠からも外す
 }
@@ -2053,7 +2090,8 @@ function endHalf(){
   else{M.half='top';M.inning++;say('実況：チェンジ！ '+M.inning+'回表、守りの時間だ。');}
   buildStadium();updateSB();
   if(checkGameEnd())return;
-  M.busy=false;later(nextPA,900);
+  const inningAdShown=(M.half==='top'&&(M.inning===3||M.inning===5))?Ads.showInningBreak():false; /* IMP45: 3回と5回の開始前だけ */
+  M.busy=false;later(nextPA,inningAdShown?1750:900);
 }
 function refreshBatterMesh(){
   if(!scene||!M)return;
@@ -2545,7 +2583,7 @@ function onSteal(){
   M.bases[from]=null;
   if(Math.random()<pSucc){
     M.bases[from+1]=rid;if(typeof rid==='number'){(M.steals=M.steals||{});const sr=M.steals[rid]=M.steals[rid]||{sb:0,sbf:0};sr.sb++;} // 盗塁は他の成績と同じく試合終了時に一括反映する（従来は ss へ即書きで、継投時の途中セーブで未完の試合の盗塁だけが残る不整合があった）
-    say('実況：走った！ 盗塁成功！ '+(runner?esc(runner.name)+'（走力'+spd+'）':'走者')+'が'+(from+2)+'塁へ！');sfx('hit');vib('0,30');
+    say('実況：走った！ 盗塁成功！ '+(runner?esc(runner.name)+'（走力'+spd+'）':'走者')+'が'+(from+2)+'塁へ！');sfx('hit');vib('0,30');feverAdd(8); /* IMP45 */
   }else{
     M.outs++;if(typeof rid==='number'){(M.steals=M.steals||{});const sr2=M.steals[rid]=M.steals[rid]||{sb:0,sbf:0};sr2.sbf++;} // 盗塁死も記録する（E7：成功率が後から分かるように）
     say('実況：盗塁失敗…タッチアウト！ あと少しだった。');sfx('out');
@@ -2665,11 +2703,22 @@ function myPitches(){
 }
 function renderPitchButtons(){
   const list=myPitches();if(!list.find(x=>x.k===selPitch))selPitch='fast';
-  $('pitch-select').innerHTML=list.map((x,xi)=>'<button class="pitch-btn '+(x.k===selPitch?'sel':'')+'" aria-pressed="'+(x.k===selPitch)+'" title="数字キー '+(xi+1)+' でも選べる" onclick="choosePitch(\''+x.k+'\')"><span class="small" aria-hidden="true">'+(xi+1)+'</span> <i class="pdot" style="background:#'+(PITCH_COLORS[x.k]||0xffffff).toString(16).padStart(6,'0')+'"></i>'+x.label+'</button>').join(''); // IMP35-7: 球種ボタンに数字キー番号を表示する（キーボードの 1〜9 でも選べるようにした）
+  $('pitch-select').innerHTML='<button class="pitch-btn rec" onclick="chooseRecommendedPitch()">⭐ おすすめ配球</button>'+list.map((x,xi)=>'<button class="pitch-btn '+(x.k===selPitch?'sel':'')+'" aria-pressed="'+(x.k===selPitch)+'" title="数字キー '+(xi+1)+' でも選べる" onclick="choosePitch(\''+x.k+'\')"><span class="small" aria-hidden="true">'+(xi+1)+'</span> <i class="pdot" style="background:#'+(PITCH_COLORS[x.k]||0xffffff).toString(16).padStart(6,'0')+'"></i>'+x.label+'</button>').join(''); // IMP35-7: 球種ボタンに数字キー番号を表示する（キーボードの 1〜9 でも選べるようにした） // IMP45: 先頭におすすめ配球も置く
   // 横スクロール位置はリセットしない（従来は再描画のたびに先頭へ戻り、スマホで球種リストをスクロールして端の球種を選ぶと、選んだ瞬間にリストが先頭へ飛んで選択中の球種が画面外へ消えた）
   $('meter-wrap').classList.add('hidden');$('btn-throw').classList.add('hidden');
-  renderAimGrid();
+  {const az=$('aim-zone');if(az)az.classList.add('hidden');} /* IMP45: 狙いグリッドは球種を選ぶまで出さず、守備開始時の情報量を減らす */
   const ibb=$('btn-ibb');if(ibb)ibb.classList.remove('hidden');
+}
+function chooseRecommendedPitch(){ /* IMP45: 球種・狙い・メーターを1タップで開始し、毎球の判断疲れを減らす */
+  if(!M||M.finished||M.half!=='top'||M.busy||meterActive)return;
+  const list=myPitches(),have=k=>list.some(x=>x.k===k),bt=curCpuBatter();let prefs,aim,label;
+  if(M.balls>=3){prefs=['fast','cutter','sinker'];aim={c:1,r:1};label='四球回避でストライク優先';}
+  else if(M.strikes>=2){prefs=['fork','split','slider','changeup','curve'];aim={c:Math.random()<0.5?0:2,r:2};label='決め球で低めの変化球';}
+  else if((bt.pow||0)>=75){prefs=['slider','changeup','cutter','curve','sinker'];aim={c:Math.random()<0.5?0:2,r:2};label='強打者には低めの変化球';}
+  else if((bt.meet||0)>=75){prefs=['fork','split','sinker','changeup','slider'];aim={c:Math.random()<0.5?0:2,r:1};label='巧打者には落ちる球';}
+  else{prefs=['slider','cutter','fast','sinker','curve'];aim={c:Math.random()<0.5?0:2,r:1};label='前球と違う球種で的を絞らせない';}
+  const chosen=prefs.find(k=>have(k)&&k!==M._prevMyPitch)||prefs.find(have)||'fast';
+  aimZone=aim;choosePitch(chosen);toast('⭐ おすすめ：'+label,2200);
 }
 function choosePitch(k){
   if(M&&M.busy)return; // 投球の飛翔中に球種を選び直せると、飛んでいる球の判定が選び直した球種・狙いで計算される食い違いが起きるため、投球中は受け付けない
@@ -2677,6 +2726,7 @@ function choosePitch(k){
   const pt=PITCH_TYPES.find(x=>x.k===k);
   if(pt)$('pitch-info').innerHTML='球種：'+pt.label+'（'+pt.spd[0]+'〜'+pt.spd[1]+'km/h）'+(pt.flutter?' ふらふら揺れる魔球':pt.drop?' 鋭く落ちる':pt.brk?' 大きく曲がる':pt.k==='fast'?' 真っ向勝負':' 小さく鋭く曲がる'); // 選んだ球種の情報を出す
   $('meter-wrap').classList.remove('hidden');$('btn-throw').classList.remove('hidden');
+  renderAimGrid(); /* IMP45: 球種を選んだ段階で初めて狙いグリッドを出す */
   meterActive=true;meterT0=performance.now();
   updateSB(); // メーター計測中は継投・敬遠ボタンを無効表示に切り替える
 }
@@ -2811,7 +2861,7 @@ function resolveCpuPitch(quality){
   }
   if(r<contactP+strikeP){
     M.strikes++;sfx('whiff');
-    if(M.strikes>=3){say('実況：三振！！ '+esc(p.name)+'が吠えた！');M.pit.k++;M.teamK++;M.outs++;recCpuPA(cb.id,r=>{r.ab++;});banner('三振！');vib('0,40,30,40');umpPunch();exciteCrowd(0.5);{const gsk=M.gameStats[p.id]=M.gameStats[p.id]||{h:0,hr:0,rbi:0,k:0};gsk.k++;}updateSB();paEnd();return;}
+    if(M.strikes>=3){say('実況：三振！！ '+esc(p.name)+'が吠えた！');M.pit.k++;M.teamK++;M.outs++;recCpuPA(cb.id,r=>{r.ab++;});banner('三振！');vib('0,40,30,40');umpPunch();exciteCrowd(0.5);{const gsk=M.gameStats[p.id]=M.gameStats[p.id]||{h:0,hr:0,rbi:0,k:0};gsk.k++;}feverAdd(14); /* IMP45 */ updateSB();paEnd();return;}
     say('実況：ストライク！ 相手は手が出ない。');M.busy=false;updateSB();renderPitchButtons();return;
   }
   M.balls++;sfx('catch');
@@ -2867,6 +2917,7 @@ function simOutcomePA(side){
     else if(outcome!=='ERR')applyOutcomeSim('cpu',outcome);
   }
   if(side==='me'&&(outcome==='K'||outcome==='OUT'))M.outs++;
+  if(side!=='me'&&outcome==='K')feverAdd(14); /* IMP45: シミュの奪三振も熱狂ゲージへ */
   let sacDone=false;
   if(outcome==='OUT'&&M.bases[2]&&outsB<=1&&Math.random()<0.35){ // シミュでも犠牲フライを起こす（手動の outPlayExtras と条件を揃える：2アウト未満・三塁走者・深いフライ相当の確率。従来は sim にだけ犠飛がなく、三塁走者の得点経路が手動と食い違っていた）
     sacDone=true;const simSacRid=M.bases[2];M.bases[2]=null; // 生還するのは三塁走者（自責のID配分用）
@@ -2971,7 +3022,10 @@ function finishMatch(){
   const gate=Math.round(S.fans*0.004)+S.stadiumLv*6; // 観客収入（チケット）：球場パネルの説明どおり、ファンと球場Lvが試合報酬にも効く（C10）
   const phaseMul=M.phase==='js'?2:M.phase==='cs'?1.5:1; // 短期決戦の重み（E25）
   const oppMul=1+Math.max(0,(M.opp.str||60)-60)*0.01; // 格上相手ほど旨い（E25）
-  const coinGain=noReward?0:Math.round(((win?220:draw?110:60)+M.teamHits*12+M.teamHr*60+M.teamK*8+innPlayed*8+M.score.me*15)*phaseMul*oppMul)+((mvp.p&&mvp.v>0)?50:0)+gate; // IMP39-9
+  const feverBonus=noReward?0:(M.feverCoins||0); /* IMP45 */
+  const challengeDone=!noReward&&!!M.challenge&&challengeProgress()>=M.challenge.target;
+  const challengeBonus=challengeDone?M.challenge.reward:0;
+  const coinGain=noReward?0:Math.round(((win?220:draw?110:60)+M.teamHits*12+M.teamHr*60+M.teamK*8+innPlayed*8+M.score.me*15)*phaseMul*oppMul)+((mvp.p&&mvp.v>0)?50:0)+gate+feverBonus+challengeBonus; // IMP39-9
   const tpGain=noReward?0:Math.round((win?6:3)*phaseMul); // IMP39-9
   addCoins(coinGain);addTp(tpGain); // IMP40-17: 直書きを共通経路へ寄せる // IMP39-11: TP 加算も共通経路へ // IMP38-8: 試合報酬の加算でも上限クランプする（load の上限と揃え、実行中の Infinity 化を防ぐ）
   settleIdle();const fanDelta=(win?ri(60,140):draw?10:-ri(10,40))+M.teamHr*15; // IMP40-7: ファン変動の前に現レートで確定させる // 観客動員の増減（結果モーダル表示用に差分を保持）
@@ -3030,7 +3084,7 @@ function finishMatch(){
    '<div class="center"><b style="font-size:22px">'+esc(M.opp.short)+' '+M.score.cpu+' - '+M.score.me+' あなた</b><br>'+lsHtml+
    ((M.highlights&&M.highlights.length)?'<span class="small">🌟 ハイライト：'+M.highlights.slice(0,3).map(x=>esc(x.indexOf('⭐ ')===0?x:((M.opp&&M.opp.short)||'相手')+'：'+x)).join(' ／ ') /* IMP39-23 */+'</span><br>':'')+ // IMP38-16: 結果モーダルに本塁打のハイライトも出す（従来は集計数字だけで試合の山場が残らなかった）
    'ヒット'+M.teamHits+'本 / 本塁打'+M.teamHr+'本 / 奪三振'+M.teamK+' / 相手安打'+(M.cpuHits||0)+'本<br>'+
-   ((mvp.p&&mvp.v>0)?'🏅 MVP：'+esc(mvp.p.name)+(mvp.pitcher?'（投手）':'')+'（+50コイン）<br>':'')+((phaseMul>1||oppMul>1)?'<span class="small">報酬倍率：'+(phaseMul>1?('短期決戦 ×'+phaseMul+' '):'')+(oppMul>1?('格上ボーナス ×'+oppMul.toFixed(2)):'')+'</span><br>':'')+perfHtml+perfPitch+perfCpu+'<br><button class="btn mini" onclick="showLastLog()">📜 実況ログを見る</button> <button class="btn mini" onclick="shareResult()">📤 結果を共有</button> <button class="btn gold mini" onclick="window._skipPostAd=true;closeModal();setTimeout(()=>{if(S.phase===\'draft\')openDraft();else startMatch();},60)">⚾ 次の試合へ</button><br>'+
+   ((mvp.p&&mvp.v>0)?'🏅 MVP：'+esc(mvp.p.name)+(mvp.pitcher?'（投手）':'')+'（+50コイン）<br>':'')+((phaseMul>1||oppMul>1)?'<span class="small">報酬倍率：'+(phaseMul>1?('短期決戦 ×'+phaseMul+' '):'')+(oppMul>1?('格上ボーナス ×'+oppMul.toFixed(2)):'')+'</span><br>':'')+((feverBonus||M.challenge)?'<span class="small">'+(feverBonus?'🎰 熱狂抽選 +'+feverBonus+'コイン（'+(M.feverDraws||0)+'回） ':'')+(M.challenge?'🎯 チャレンジ '+esc(M.challenge.label)+' '+Math.min(challengeProgress(),M.challenge.target)+'/'+M.challenge.target+(challengeDone?' 達成 +'+challengeBonus+'コイン':' 未達成'):'')+'</span><br>':'') /* IMP45 */ +perfHtml+perfPitch+perfCpu+'<br><button class="btn mini" onclick="showLastLog()">📜 実況ログを見る</button> <button class="btn mini" onclick="shareResult()">📤 結果を共有</button> <button class="btn gold mini" onclick="window._skipPostAd=true;closeModal();setTimeout(()=>{if(S.phase===\'draft\')openDraft();else startMatch();},60)">⚾ 次の試合へ</button><br>'+
    (noReward?'⚠ 1打席も完了していない棄権のため、報酬・経験値・TP・ミッションは付かない（敗戦記録のみ）<br>':'')+'獲得：🪙 '+fmt(coinGain)+'コイン（🎟 観客収入 +'+fmt(gate)+' 含む） / 💪 '+fmt(tpGain)+'TP<br>👥 観客動員 '+(fanDelta>=0?'+':'')+fmt(fanDelta)+'人（現在 '+fmt(S.fans)+'人）<br>次の試合：<b>'+esc(nextMatchLabel())+'</b>'+seasonNote+(S.streak&&S.streak.n>=2?'<br>'+(S.streak.t==='W'?'🔥 '+S.streak.n+'連勝中！ 波に乗っている':'❄ '+S.streak.n+'連敗中…次で止めよう'):'')+nextNote+rivalNote+
    (lvUps.length?'<br>⬆️ '+lvUps.join('<br>⬆️ '):'')+(()=>{const ag=(achGot1||[]).concat(achGot2||[]);return ag.length?'<br>🏅 実績達成！ '+ag.map(a=>'「'+esc(a.label)+'」 +'+a.reward+'コイン').join(' ／ '):'';})()+'</div>', // IMP36-4: 実績トーストは結果モーダルの裏に隠れるため、達成と報酬をモーダル本文にも出す
    ()=>{showHome();Ads.maybePostMatch(); /* IMP44: ホームへ戻った直後だけ、条件を満たせば広告インタースティシャル */ });
@@ -3121,7 +3175,7 @@ function bind(){
     if(!/^[1-9]$/.test(e.key))return;
     if(!$('modal').classList.contains('hidden')||!$('screen-panel').classList.contains('hidden'))return;
     if($('screen-game').classList.contains('hidden')||$('pitch-controls').classList.contains('hidden'))return;
-    const btns=$('pitch-select').querySelectorAll('.pitch-btn');const b=btns[+e.key-1];if(b){e.preventDefault();b.click();}
+    const btns=$('pitch-select').querySelectorAll('.pitch-btn:not(.rec)');const b=btns[+e.key-1];if(b){e.preventDefault();b.click();} /* IMP45: おすすめボタンを数字キー番号から外す */
   });
   document.addEventListener('keydown',e=>{ // IMP38-13: 攻撃中はキーでも打撃操作できる（Space=スイング／V=見送り／B=バント）。守備の数字キー（IMP35-7）と揃える。モーダル・パネル・入力欄フォーカス中は発火しない
     if(!$('modal').classList.contains('hidden')||!$('screen-panel').classList.contains('hidden'))return;
